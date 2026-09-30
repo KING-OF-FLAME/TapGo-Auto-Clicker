@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  body { background: radial-gradient(900px 700px at 100% 0%, #5FF0DC 0%, transparent 60%),
+                      linear-gradient(170deg, #1FB8A6 0%, #0B7C71 50%, #062C2A 100%); }
+  .hdr { display: flex; align-items: center; padding: 14px 4px 0; }
+  .hdr h2 { font: 800 30px Roboto; letter-spacing: -.5px; }
+  .hdr p { font: 400 14px Roboto; color: #53443F; }
+  .tiles { display: flex; gap: 12px; margin-top: 14px; }
+  .tile { flex: 1; height: 160px; border-radius: 24px; padding: 16px; color: #fff; position: relative; }
+  .tile .i { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; }
+  .tile .i .ms { font-size: 24px; }
+  .tile b { display: block; font: 700 19px/1.2 Roboto; margin-top: 28px; }
+  .tile small { font: 400 12px Roboto; opacity: .9; }
+  .wf { display: flex; align-items: center; gap: 10px; background: #FFF8F5; border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+  .wf .t { flex: 1; }
+  .wf b { display: block; font: 600 16px Roboto; }
+  .wf small { font: 400 12px Roboto; color: #53443F; }
+  .run { height: 40px; border-radius: 20px; background: #FFDBD1; color: #3B0900; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 12px; font: 600 14px Roboto; }
+  .run .ms { font-size: 20px; }
+</style></head>
+<body>
+  <div class="glow" style="width:640px;height:640px;left:-260px;top:1100px;background:#FFC857;opacity:.3"></div>
+  <div class="head">
+    <div class="chip-brand"><img src="../export/play-icon-512.png" alt="">Quick start</div>
+    <h1>One app.<br><span class="hl">Every tap.</span></h1>
+    <p class="sub">Quick Auto Click for right now,<br>saved workflows for every day.</p>
+  </div>
+
+  <div class="phone tilt-r">
+    <div class="screen"><div class="dp">
+      <div class="statusbar"><span>9:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+      <div class="punch"></div>
+      <div class="app">
+        <div class="hdr"><div style="flex:1"><h2>TapGo</h2><p>Auto clicker &amp; gesture workflows</p></div><span class="ms" style="font-size:26px;color:#6346E0">workspace_premium</span></div>
+        <div style="margin-top:14px"><span class="pill" style="background:rgba(47,163,107,.16);color:#2FA36B"><i style="background:#2FA36B"></i>Ready to automate</span></div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(135deg,#FF5A36,#FF8A3D)"><div class="i"><span class="ms">touch_app</span></div><b>Quick Auto Click</b><small>Drop targets, press play</small></div>
+          <div class="tile" style="background:linear-gradient(135deg,#7C5CFF,#4B2FD1)"><div class="i"><span class="ms">view_timeline</span></div><b>Build Workflow</b><small>Taps, swipes, holds &amp; waits</small></div>
+        </div>
+        <div class="label" style="display:flex;justify-content:space-between;align-items:center">Recent workflows<span style="font:600 13px Roboto;color:#D9401E;text-transform:none;letter-spacing:0">See all</span></div>
+        <div class="wf"><div class="t"><b>Daily check-in</b><small>3 actions · × 10</small></div><div class="run"><span class="ms">play_arrow</span>Run</div></div>
+        <div class="wf"><div class="t"><b>Scroll reader</b><small>1 action · until stopped</small></div><div class="run"><span class="ms">play_arrow</span>Run</div></div>
+        <div class="wf"><div class="t"><b>Form helper</b><small>6 actions · loops · runs once</small></div><div class="run"><span class="ms">play_arrow</span>Run</div></div>
+      </div>
+      <div class="navbar">
+        <div class="on"><span class="ms">home</span>Home</div>
+        <div><span class="ms">view_timeline</span>Workflows</div>
+        <div><span class="ms">workspace_premium</span>Pro</div>
+        <div><span class="ms">settings</span>Settings</div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="callout" style="left:46px;top:1700px">
+    <div class="ic" style="background:linear-gradient(135deg,#2EC4B6,#0E8F83)"><span class="ms">person_off</span></div>
+    <div>No account needed<small>Open and start tapping</small></div>
+  </div>
+  <div class="callout" style="right:46px;top:1320px">
+    <div class="ic" style="background:linear-gradient(135deg,#FF8A3D,#FF5A36)"><span class="ms">save</span></div>
+    <div>Save &amp; reuse<small>Run workflows any time</small></div>
+  </div>
+</body></html>

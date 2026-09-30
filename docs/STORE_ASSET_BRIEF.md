@@ -14,6 +14,17 @@ Brand tokens: Flame `#FF5A36`, Ember `#FF8A3D`, Spark `#FFC857`, Lagoon `#2EC4B6
 
 Regenerate PNG exports: `node branding/render.mjs` (uses the pre-installed Playwright/Chromium) or open the SVGs in any vector editor.
 
+## Ready-made store screenshots (V1)
+Five designed 1080×1920 screenshots are in `branding/export/screenshots/screenshot-1…5.png` (also copied to `fastlane/metadata/android/en-US/images/phoneScreenshots/`). Sources: `branding/screens/shot*.html`, rendered with `node branding/screens/render.mjs`. The phone contents faithfully recreate TapGo's real screens (Quick Auto Click overlay, workflow editor, Home, running/stop state, Privacy). Before submitting, compare them with the installed build; if any screen changes, edit the HTML or swap in a real capture so the listing never shows features the app doesn't have.
+
+| # | Headline | Shows |
+|---|---|---|
+| 1 | Auto tap in seconds | Floating controls running with tap targets 1–2 and a swipe target over a neutral app |
+| 2 | Build tap + swipe workflows | Workflow editor timeline |
+| 3 | One app. Every tap. | Home: Quick Auto Click + Build Workflow + recent workflows |
+| 4 | Pause or stop instantly | Controls + running card with Stop, safety settings |
+| 5 | Private by design | Privacy screen |
+
 ## Screenshot story (captions are truthful to the V1 build)
 | # | Caption | Capture (real app, release build, light theme unless noted) |
 |---|---|---|

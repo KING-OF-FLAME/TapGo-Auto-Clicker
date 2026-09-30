@@ -1,0 +1,98 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  body { background: radial-gradient(1200px 900px at 90% 10%, #FF7A45 0%, transparent 60%),
+                      linear-gradient(165deg, #FF5A36 0%, #C2290F 45%, #3A0E12 100%); }
+  /* generic app underneath the overlay: neutral skeleton so no third-party UI is shown */
+  .gen { position: absolute; inset: 34px 0 0 0; background: #F1F3F6; padding: 18px; }
+  .gen .bar { height: 44px; border-radius: 12px; background: #fff; margin-bottom: 16px; display: flex; align-items: center; padding: 0 14px; gap: 10px; }
+  .gen .bar b { width: 120px; height: 12px; border-radius: 6px; background: #D5DAE1; display: block; }
+  .gen .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .gen .tile { height: 132px; border-radius: 16px; background: #fff; padding: 12px; }
+  .gen .tile i { display: block; height: 64px; border-radius: 10px; margin-bottom: 10px; }
+  .gen .tile b { display: block; height: 10px; border-radius: 5px; background: #DCE0E6; margin-bottom: 8px; }
+  .gen .tile b.s { width: 60%; }
+  .gen .row { height: 64px; border-radius: 14px; background: #fff; margin-top: 12px; display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+  .gen .row i { width: 40px; height: 40px; border-radius: 50%; background: #E3E7EC; }
+  .gen .row b { flex: 1; height: 10px; border-radius: 5px; background: #DCE0E6; }
+  .gen .big { height: 52px; border-radius: 26px; background: #2F6BFF; margin-top: 16px; }
+
+  /* TapGo overlay (matches OverlayController + TargetMarkerView) */
+  .marker { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; }
+  .marker .ring { position: absolute; inset: 3px; border-radius: 50%; border: 3px solid #FF5A36; background: rgba(255,90,54,.18); }
+  .marker .badge { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+                   background: #FF5A36; color: #fff; font: 700 12px/22px Roboto; text-align: center; }
+  .marker .tick { position: absolute; background: #fff; }
+  .marker.sw .ring { border-color: #2EC4B6; background: rgba(46,196,182,.18); }
+  .marker.sw .badge { background: #2EC4B6; }
+  .ripple { position: absolute; border-radius: 50%; border: 2px solid rgba(255,90,54,.55); }
+  .ctrl { position: absolute; right: 8px; top: 150px; width: 60px; padding: 6px; border-radius: 28px; background: rgba(20,18,26,.92);
+          display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .ctrl .b { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .ctrl .b .ms { font-size: 24px; }
+  .ctrl .st { font: 700 11px/1.25 Roboto; color: #fff; text-align: center; padding: 4px 0; }
+  .ctrl .drag { color: rgba(255,255,255,.7); font-size: 22px; padding: 6px 0; }
+</style></head>
+<body>
+  <div class="glow" style="width:700px;height:700px;left:-200px;top:900px;background:#FFC857;opacity:.35"></div>
+  <div class="rings" style="width:1300px;height:1300px;left:-110px;top:420px"></div>
+  <div class="rings" style="width:1000px;height:1000px;left:40px;top:570px"></div>
+
+  <div class="head">
+    <div class="chip-brand"><img src="../export/play-icon-512.png" alt="">TapGo</div>
+    <h1>Auto tap in<br><span class="hl">seconds</span></h1>
+    <p class="sub">Drop a target, press play.<br>TapGo taps it for you — again and again.</p>
+  </div>
+
+  <div class="phone tilt-r" style="top:700px">
+    <div class="screen"><div class="dp">
+      <div class="statusbar"><span>9:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+      <div class="punch"></div>
+      <div class="gen">
+        <div class="bar"><b></b></div>
+        <div class="grid">
+          <div class="tile"><i style="background:#FFD7C9"></i><b></b><b class="s"></b></div>
+          <div class="tile"><i style="background:#CFE3FF"></i><b></b><b class="s"></b></div>
+          <div class="tile"><i style="background:#D6F5EC"></i><b></b><b class="s"></b></div>
+          <div class="tile"><i style="background:#EADFFF"></i><b></b><b class="s"></b></div>
+        </div>
+        <div class="row"><i></i><b></b></div>
+        <div class="row"><i></i><b></b></div>
+        <div class="row"><i></i><b></b></div>
+        <div class="big"></div>
+      </div>
+
+      <!-- swipe target 3 -->
+      <svg style="position:absolute;left:0;top:0" width="390" height="829">
+        <line x1="120" y1="640" x2="120" y2="470" stroke="#2EC4B6" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+        <polygon points="120,462 109,482 131,482" fill="#2EC4B6"/>
+      </svg>
+      <div class="marker sw" style="left:120px;top:640px"><div class="ring"></div><div class="badge">3</div></div>
+      <div class="marker sw" style="left:120px;top:462px"><div class="ring"></div><div class="badge" style="width:28px;margin-left:-14px;border-radius:11px">3›</div></div>
+
+      <!-- tap targets with ripple -->
+      <div class="ripple" style="left:92px;top:130px;width:88px;height:88px"></div>
+      <div class="ripple" style="left:76px;top:114px;width:120px;height:120px;opacity:.5"></div>
+      <div class="marker" style="left:136px;top:174px"><div class="ring"></div><div class="badge">1</div></div>
+      <div class="marker" style="left:282px;top:318px"><div class="ring"></div><div class="badge">2</div></div>
+
+      <div class="ctrl">
+        <span class="ms drag">drag_indicator</span>
+        <div class="st">Running<br>128</div>
+        <div class="b"><span class="ms">pause</span></div>
+        <div class="b" style="background:#FF4D4F"><span class="ms">stop</span></div>
+        <div class="b"><span class="ms">keyboard_arrow_up</span></div>
+        <div class="b"><span class="ms">close</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="callout" style="left:52px;top:1290px">
+    <div class="ic" style="background:linear-gradient(135deg,#FF8A3D,#FF5A36)"><span class="ms">bolt</span></div>
+    <div>From 50 ms<small>Pick any tap interval</small></div>
+  </div>
+  <div class="callout" style="right:48px;top:1620px">
+    <div class="ic" style="background:linear-gradient(135deg,#2EC4B6,#0E8F83)"><span class="ms">touch_app</span></div>
+    <div>Multi-tap + swipe<small>Numbered, draggable targets</small></div>
+  </div>
+</body></html>

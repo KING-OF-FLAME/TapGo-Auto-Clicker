@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  body { background: radial-gradient(900px 900px at 80% 70%, rgba(255,77,79,.55) 0%, transparent 60%),
+                      linear-gradient(170deg, #1E1B25 0%, #14121A 60%, #0A090D 100%); }
+  .dark .screen, .screen.dark { background: #0F0E13; }
+  .hdr h2 { font: 800 30px Roboto; letter-spacing: -.5px; padding-top: 14px; }
+  .hdr p { font: 400 14px Roboto; color: #CFC4CC; }
+  .running { margin-top: 14px; background: #EDE6E3; color: #1F1A18; border-radius: 24px; padding: 16px; display: flex; align-items: center; gap: 10px; }
+  .running b { display: block; font: 600 16px Roboto; }
+  .running small { font: 400 12px Roboto; color: #53443F; }
+  .stopbtn { height: 44px; border-radius: 22px; background: #E5484D; color: #fff; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 12px; font: 600 14px Roboto; }
+  .tiles { display: flex; gap: 12px; margin-top: 12px; }
+  .tile { flex: 1; height: 150px; border-radius: 24px; padding: 16px; color: #fff; }
+  .tile .i { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; }
+  .tile b { display: block; font: 700 18px/1.2 Roboto; margin-top: 24px; }
+  /* big hero controller outside the phone */
+  .hero-ctrl { position: absolute; z-index: 7; left: 90px; top: 760px; width: 170px; padding: 16px; border-radius: 85px; background: rgba(20,18,26,.96);
+               display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 40px 90px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.08) inset; transform: rotate(-6deg); }
+  .hero-ctrl .b { width: 136px; height: 136px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .hero-ctrl .b .ms { font-size: 70px; }
+  .hero-ctrl .st { font: 700 28px/1.2 Roboto; color: #fff; text-align: center; padding: 8px 0; }
+  .stop-glow { box-shadow: 0 0 0 16px rgba(255,77,79,.25), 0 0 60px rgba(255,77,79,.9); }
+</style></head>
+<body>
+  <div class="head">
+    <div class="chip-brand"><img src="../export/play-icon-512.png" alt="">Always in control</div>
+    <h1>Pause or stop<br><span class="hl">instantly</span></h1>
+    <p class="sub">The red Stop button stays on screen.<br>Nothing runs until you press Play.</p>
+  </div>
+
+  <div class="hero-ctrl">
+    <div class="st">Paused</div>
+    <div class="b" style="background:#FF5A36"><span class="ms">play_arrow</span></div>
+    <div class="b stop-glow" style="background:#FF4D4F"><span class="ms">stop</span></div>
+    <div class="b"><span class="ms">keyboard_arrow_up</span></div>
+  </div>
+
+  <div class="phone tilt-r" style="left:62%;top:720px">
+    <div class="screen dark"><div class="dp">
+      <div class="statusbar"><span>9:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+      <div class="punch" style="background:#222"></div>
+      <div class="app">
+        <div class="hdr"><h2>TapGo</h2><p>Auto clicker &amp; gesture workflows</p></div>
+        <div style="margin-top:14px"><span class="pill" style="background:#862200;color:#FFDBD1"><i style="background:#FFDBD1"></i>Automation running</span></div>
+        <div class="running">
+          <div style="flex:1"><b>Daily check-in</b><small>Running · cycle 3 of 10 · 42 gestures</small></div>
+          <div class="stopbtn"><span class="ms" style="font-size:20px">stop</span>Stop</div>
+        </div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(135deg,#FF5A36,#FF8A3D)"><div class="i"><span class="ms">touch_app</span></div><b>Quick Auto Click</b></div>
+          <div class="tile" style="background:linear-gradient(135deg,#7C5CFF,#4B2FD1)"><div class="i"><span class="ms">view_timeline</span></div><b>Build Workflow</b></div>
+        </div>
+        <div class="label">Safety</div>
+        <div class="card" style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span class="ms" style="color:#FF8A6B;font-size:24px">timer</span><div><b style="font:600 15px Roboto">Maximum run time</b><div class="muted" style="font-size:12px">60 min · then stops automatically</div></div></div>
+        <div class="card" style="display:flex;align-items:center;gap:12px"><span class="ms" style="color:#FF8A6B;font-size:24px">screen_lock_portrait</span><div><b style="font:600 15px Roboto">Stop when screen turns off</b><div class="muted" style="font-size:12px">Recommended · On</div></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="callout" style="left:46px;top:1560px">
+    <div class="ic" style="background:linear-gradient(135deg,#FF6B6B,#E5484D)"><span class="ms">front_hand</span></div>
+    <div>You press Play<small>Automation never starts itself</small></div>
+  </div>
+  <div class="callout" style="left:46px;top:1740px">
+    <div class="ic" style="background:linear-gradient(135deg,#FF8A3D,#FF5A36)"><span class="ms">shield</span></div>
+    <div>Built-in safety limits<small>Min. 50 ms gap · max run time</small></div>
+  </div>
+</body></html>

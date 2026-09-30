@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  body { background: radial-gradient(1000px 800px at 10% 0%, #9B7BFF 0%, transparent 60%),
+                      linear-gradient(170deg, #7C5CFF 0%, #4B2FD1 50%, #1B1040 100%); }
+  .field { margin: 6px 4px 0; border: 1.5px solid #85736E; border-radius: 8px; height: 54px; position: relative; display: flex; align-items: center; padding: 0 14px; font: 400 16px Roboto; }
+  .field span { position: absolute; top: -9px; left: 10px; background: #FBF7F4; padding: 0 4px; font: 400 12px Roboto; color: #53443F; }
+  .step { display: flex; align-items: center; gap: 12px; background: #FFF8F5; border-radius: 16px; padding: 12px 8px 12px 14px; margin-bottom: 8px; }
+  .step .ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+  .step .ico .ms { font-size: 22px; }
+  .step .t { flex: 1; }
+  .step .t b { display: block; font: 600 14px Roboto; }
+  .step .t small { font: 400 12px Roboto; color: #53443F; }
+  .sw { width: 44px; height: 26px; border-radius: 13px; background: #D9401E; position: relative; }
+  .sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+  .sw.off { background: #E7DDD8; border: 2px solid #85736E; }
+  .sw.off::after { left: 4px; right: auto; top: 4px; width: 14px; height: 14px; background: #85736E; }
+  .more { color: #53443F; font-size: 22px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid #D8C2BB; border-radius: 8px; font: 500 13px Roboto; }
+  .chip .ms { font-size: 18px; color: #D9401E; }
+  .bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #F2E8E3; display: flex; gap: 12px; padding: 14px 18px 18px; }
+  .bottom div { flex: 1; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 15px Roboto; }
+  .focus { outline: 3px solid #FFC857; outline-offset: 2px; }
+</style></head>
+<body>
+  <div class="glow" style="width:600px;height:600px;right:-220px;top:760px;background:#FF5A36;opacity:.35"></div>
+  <div class="head">
+    <div class="chip-brand"><img src="../export/play-icon-512.png" alt="">Workflow builder</div>
+    <h1>Build <span class="hl">tap + swipe</span><br>workflows</h1>
+    <p class="sub">Chain taps, swipes, holds and waits<br>on a visual timeline.</p>
+  </div>
+
+  <div class="phone tilt-l">
+    <div class="screen"><div class="dp">
+      <div class="statusbar"><span>9:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+      <div class="punch"></div>
+      <div class="app">
+        <div class="topbar"><span class="ms">arrow_back</span><span>Edit workflow</span><span class="sp"></span><span class="ms">visibility</span><span class="ms">check</span></div>
+        <div class="field"><span>Workflow name</span>Daily check-in</div>
+        <div class="label">Timeline · 6 steps</div>
+        <div class="step"><div class="ico" style="background:#FFE3DA;color:#D9401E"><span class="ms">touch_app</span></div><div class="t"><b>1. Tap</b><small>50%, 82% · 60 ms</small></div><div class="sw"></div><span class="ms more">more_vert</span></div>
+        <div class="step"><div class="ico" style="background:#D6F2EE;color:#00897B"><span class="ms">hourglass_top</span></div><div class="t"><b>2. Wait</b><small>800 ms</small></div><div class="sw"></div><span class="ms more">more_vert</span></div>
+        <div class="step focus"><div class="ico" style="background:#FFE3DA;color:#D9401E"><span class="ms">swipe</span></div><div class="t"><b>3. Swipe</b><small>50%, 80% → 50%, 25% · 300 ms</small></div><div class="sw"></div><span class="ms more">more_vert</span></div>
+        <div class="step"><div class="ico" style="background:#FFE3DA;color:#D9401E"><span class="ms">pan_tool</span></div><div class="t"><b>4. Hold</b><small>30%, 60% · hold 800 ms</small></div><div class="sw"></div><span class="ms more">more_vert</span></div>
+        <div class="step"><div class="ico" style="background:#E6DEFF;color:#6346E0"><span class="ms">repeat</span></div><div class="t"><b>5. Loop section <span class="ms" style="font-size:14px;color:#6346E0">workspace_premium</span></b><small>Repeat the 2 steps above × 5</small></div><div class="sw"></div><span class="ms more">more_vert</span></div>
+        <div class="step" style="opacity:.55"><div class="ico" style="background:#FFE3DA;color:#D9401E"><span class="ms">touch_app</span></div><div class="t"><b>6. Tap</b><small>88%, 12% · 60 ms</small></div><div class="sw off"></div><span class="ms more">more_vert</span></div>
+        <div class="label">Add step</div>
+        <div class="chips">
+          <span class="chip"><span class="ms">touch_app</span>Tap</span>
+          <span class="chip"><span class="ms">swipe</span>Swipe</span>
+          <span class="chip"><span class="ms">pan_tool</span>Hold</span>
+          <span class="chip"><span class="ms">hourglass_top</span>Wait</span>
+          <span class="chip"><span class="ms">looks_two</span>Double tap</span>
+          <span class="chip"><span class="ms">repeat</span>Loop section</span>
+        </div>
+      </div>
+      <div class="bottom">
+        <div style="border:1px solid #85736E;color:#D9401E">Save</div>
+        <div style="background:#D9401E;color:#fff"><span class="ms" style="font-size:20px">play_arrow</span>Run</div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="callout" style="right:46px;top:1150px">
+    <div class="ic" style="background:linear-gradient(135deg,#9B7BFF,#6346E0)"><span class="ms">swap_vert</span></div>
+    <div>Reorder &amp; duplicate<small>Switch any step on or off</small></div>
+  </div>
+  <div class="callout" style="left:46px;top:1640px">
+    <div class="ic" style="background:linear-gradient(135deg,#FF8A3D,#FF5A36)"><span class="ms">timer</span></div>
+    <div>Exact timing<small>Durations, waits and repeats</small></div>
+  </div>
+</body></html>

@@ -1,0 +1,86 @@
+name: Release APK / AAB
+
+# Push a tag like v1.0.0-test1 (or run manually) to publish an installable APK on the GitHub Releases page.
+# If the signing/AdMob secrets below are configured, a store-ready signed AAB is attached too.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v1.0.0-test2)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      HAS_SIGNING: ${{ secrets.TAPGO_UPLOAD_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK platform
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-37" > /dev/null || true
+
+      - name: Build test APK (debug, Google test ads)
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Build signed store AAB + APK (only when secrets exist)
+        if: env.HAS_SIGNING == 'true'
+        env:
+          TAPGO_UPLOAD_STORE_PASSWORD: ${{ secrets.TAPGO_UPLOAD_STORE_PASSWORD }}
+          TAPGO_UPLOAD_KEY_ALIAS: ${{ secrets.TAPGO_UPLOAD_KEY_ALIAS }}
+          TAPGO_UPLOAD_KEY_PASSWORD: ${{ secrets.TAPGO_UPLOAD_KEY_PASSWORD }}
+          TAPGO_ADMOB_APP_ID: ${{ secrets.TAPGO_ADMOB_APP_ID }}
+          TAPGO_ADMOB_BANNER_ID: ${{ secrets.TAPGO_ADMOB_BANNER_ID }}
+          TAPGO_ADMOB_INTERSTITIAL_ID: ${{ secrets.TAPGO_ADMOB_INTERSTITIAL_ID }}
+        run: |
+          echo "${{ secrets.TAPGO_UPLOAD_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export TAPGO_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          ./gradlew :app:bundleRelease :app:assembleRelease -Ptapgo.requireProductionConfig=true --stacktrace
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/TapGo-${TAG}-test.apk"
+          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then
+            cp app/build/outputs/bundle/release/app-release.aab "dist/TapGo-${TAG}-play-store.aab"
+            cp app/build/outputs/apk/release/app-release.apk "dist/TapGo-${TAG}-release.apk"
+            cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-${TAG}.txt"
+          fi
+          ls -la dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          **TapGo ${TAG}**
+
+          - \`TapGo-${TAG}-test.apk\` — install on your phone for testing. Uses Google **test** ads and the package \`io.github.kingofflame.tapgo.debug\`, so it can live next to the Play version.
+          - \`*-play-store.aab\` (only if signing secrets are set) — upload this to Play Console.
+
+          Install: open this page on your Android phone → tap the .apk → allow "Install unknown apps" for your browser → Install.
+          Android 13+: if "TapGo gestures" is greyed out in Accessibility settings, open App info → ⋮ → **Allow restricted settings** (only needed for sideloaded APKs).
+          NOTES
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "TapGo $TAG" --notes-file notes.md --prerelease --target "${{ github.sha }}"
+          fi

@@ -1,0 +1,74 @@
+/* Shared styles for Play Store screenshots (1080 x 1920). The phone contents recreate TapGo's real UI. */
+@font-face { font-family: Poppins; font-weight: 600; src: url(fonts/poppins-600.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-weight: 700; src: url(fonts/poppins-700.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-weight: 800; src: url(fonts/poppins-800.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-weight: 900; src: url(fonts/poppins-900.woff2) format("woff2"); }
+@font-face { font-family: Roboto; font-weight: 100 900; src: url(fonts/roboto.woff2) format("woff2"); }
+@font-face { font-family: "Material Symbols Rounded"; font-weight: 500; src: url(fonts/symbols.ttf) format("truetype"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+body { font-family: Roboto, sans-serif; color: #fff; position: relative; }
+
+.ms { font-family: "Material Symbols Rounded"; font-weight: 500; font-style: normal; line-height: 1; letter-spacing: normal;
+      text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga";
+      font-feature-settings: "liga"; font-variation-settings: "FILL" 1; }
+
+/* ---------- canvas decoration ---------- */
+.glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; pointer-events: none; }
+.rings { position: absolute; border-radius: 50%; border: 3px solid rgba(255,255,255,.10); }
+
+/* ---------- headline block ---------- */
+.head { position: absolute; top: 96px; left: 72px; right: 72px; z-index: 5; }
+.chip-brand { display: inline-flex; align-items: center; gap: 14px; padding: 12px 26px 12px 14px; border-radius: 999px;
+              background: rgba(255,255,255,.14); border: 1.5px solid rgba(255,255,255,.22); font: 700 30px Poppins; }
+.chip-brand img { width: 46px; height: 46px; border-radius: 12px; }
+h1 { font: 900 104px/1.02 Poppins; letter-spacing: -3px; margin-top: 40px; }
+h1 .hl { background: linear-gradient(90deg, #FFC857, #FF8A3D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 .hl2 { background: linear-gradient(90deg, #7CF3E1, #2EC4B6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { font: 500 40px/1.35 Roboto; opacity: .88; margin-top: 26px; }
+
+/* ---------- phone ---------- */
+.phone { position: absolute; left: 50%; width: 720px; height: 1480px; margin-left: -360px; top: 640px;
+         border-radius: 92px; background: #0B0A0F; padding: 22px; z-index: 3;
+         box-shadow: 0 60px 140px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.08) inset; }
+.phone.tilt-l { transform: rotate(-4deg); }
+.phone.tilt-r { transform: rotate(4deg); }
+.screen { width: 676px; height: 1436px; border-radius: 72px; overflow: hidden; position: relative; background: #FBF7F4; }
+/* the app is laid out at 390dp and scaled to the screen width */
+.dp { position: absolute; left: 0; top: 0; width: 390px; height: 829px; transform: scale(1.7333); transform-origin: 0 0; color: #1F1A18; }
+.dark .dp { color: #EDE6E3; }
+.statusbar { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font: 600 13px Roboto; }
+.statusbar .ms { font-size: 15px; margin-left: 3px; }
+.punch { position: absolute; top: 10px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #000; }
+
+/* ---------- floating callouts ---------- */
+.callout { position: absolute; z-index: 6; display: flex; align-items: center; gap: 18px; padding: 22px 30px 22px 22px; border-radius: 34px;
+           background: #FFFFFF; color: #1F1A18; box-shadow: 0 24px 60px rgba(0,0,0,.35); font: 700 32px Poppins; }
+.callout .ic { width: 64px; height: 64px; border-radius: 22px; display: grid; place-items: center; color: #fff; }
+.callout .ic .ms { font-size: 38px; }
+.callout small { display: block; font: 500 22px Roboto; color: #6b5a55; margin-top: 2px; }
+
+/* ---------- app UI (light) ---------- */
+.app { padding: 0 18px; }
+.topbar { height: 56px; display: flex; align-items: center; gap: 14px; font: 700 20px Roboto; padding: 0 4px; }
+.topbar .sp { flex: 1; }
+.topbar .ms { font-size: 24px; }
+.card { background: #FFF8F5; border-radius: 16px; padding: 14px; }
+.dark .card { background: #16141B; }
+.label { font: 700 11px Roboto; letter-spacing: .8px; color: #53443F; text-transform: uppercase; margin: 18px 4px 8px; }
+.dark .label { color: #CFC4CC; }
+.muted { color: #53443F; }
+.dark .muted { color: #CFC4CC; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font: 700 12px Roboto; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 20px; font: 600 14px Roboto; }
+.navbar { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: #F2E8E3; display: flex; justify-content: space-around; align-items: center; padding-bottom: 8px; }
+.dark .navbar { background: #1B1920; }
+.navbar div { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 12px Roboto; color: #53443F; }
+.dark .navbar div { color: #CFC4CC; }
+.navbar .ms { font-size: 24px; padding: 4px 20px; border-radius: 16px; }
+.navbar .on .ms { background: #FFDBD1; color: #3B0900; }
+.dark .navbar .on .ms { background: #862200; color: #FFDBD1; }
+.navbar .on { color: #1F1A18; }
+.dark .navbar .on { color: #EDE6E3; }

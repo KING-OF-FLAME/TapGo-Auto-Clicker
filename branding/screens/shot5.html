@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  body { background: radial-gradient(900px 700px at 0% 100%, rgba(46,196,182,.55) 0%, transparent 60%),
+                      radial-gradient(800px 700px at 100% 20%, rgba(124,92,255,.45) 0%, transparent 60%),
+                      linear-gradient(170deg, #17141F 0%, #0F0E13 100%); }
+  .screen.dark { background: #0F0E13; }
+  .shortv { background: #16141B; border-radius: 16px; padding: 16px; margin-top: 8px; }
+  .shortv h3 { font: 700 16px Roboto; margin-bottom: 8px; }
+  .bl { display: flex; gap: 10px; margin: 8px 0; font: 400 14px/1.45 Roboto; }
+  .bl i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #FF8A6B; margin-top: 8px; }
+  .big-badges { position: absolute; z-index: 6; left: 60px; right: 60px; top: 640px; display: flex; gap: 20px; }
+  .bb { flex: 1; border-radius: 36px; padding: 28px 22px; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.16); text-align: center; }
+  .bb .ms { font-size: 64px; }
+  .bb b { display: block; font: 800 28px/1.15 Poppins; margin-top: 12px; }
+  .phone.glowing { box-shadow: 0 0 0 4px rgba(124,243,225,.45), 0 0 160px rgba(46,196,182,.55), 0 60px 140px rgba(0,0,0,.6); }
+  .lock { position: absolute; z-index: 7; right: 110px; top: 930px; width: 170px; height: 170px; border-radius: 50%;
+          background: linear-gradient(135deg, #7CF3E1, #2EC4B6); display: grid; place-items: center; color: #062C2A;
+          box-shadow: 0 0 0 14px rgba(46,196,182,.25), 0 30px 70px rgba(0,0,0,.5); transform: rotate(8deg); }
+  .lock .ms { font-size: 96px; }
+</style></head>
+<body>
+  <div class="head">
+    <div class="chip-brand"><img src="../export/play-icon-512.png" alt="">Privacy first</div>
+    <h1>Private<br>by <span class="hl2">design</span></h1>
+    <p class="sub">Your workflows stay on your device.</p>
+  </div>
+
+  <div class="big-badges">
+    <div class="bb"><span class="ms" style="color:#7CF3E1">person_off</span><b>No account</b></div>
+    <div class="bb"><span class="ms" style="color:#FFC857">phone_android</span><b>Stays on device</b></div>
+    <div class="bb"><span class="ms" style="color:#FF8A6B">visibility_off</span><b>Never reads your screen</b></div>
+  </div>
+
+  <div class="lock"><span class="ms">lock</span></div>
+  <div class="phone glowing" style="top:1000px">
+    <div class="screen dark"><div class="dp">
+      <div class="statusbar"><span>9:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+      <div class="punch" style="background:#222"></div>
+      <div class="app">
+        <div class="topbar"><span class="ms">arrow_back</span><span>Privacy</span></div>
+        <div class="shortv">
+          <h3>The short version</h3>
+          <div class="bl"><i></i><span>No account, no sign-in, no TapGo servers.</span></div>
+          <div class="bl"><i></i><span>Your workflows and settings are stored only on this device and are excluded from cloud backup.</span></div>
+          <div class="bl"><i></i><span>The Accessibility service performs only your configured gestures. It does not read or collect screen content.</span></div>
+          <div class="bl"><i></i><span>Free users see ads from Google AdMob.</span></div>
+        </div>
+        <div class="label">Stored on your device</div>
+        <div class="bl"><i></i><span>Workflows: names, step types, positions, timings, repeat settings.</span></div>
+        <div class="bl"><i></i><span>Preferences: theme, safety limits.</span></div>
+      </div>
+    </div></div>
+  </div>
+</body></html>
