@@ -94,6 +94,12 @@ internal class OverlayController(
     private var paused = false
     private var statusLine = ""
 
+    /** Run mode: markers are draggable only while the user is explicitly adjusting them. */
+    private var adjusting = false
+
+    /** Set when Play is pressed so markers stop catching touches before the first gesture lands. */
+    private var lockedForRun = false
+
     /** Shown on the speed button in Quick mode, e.g. "0.5s". */
     var intervalLabel: String = ""
         set(value) {
@@ -136,7 +142,7 @@ internal class OverlayController(
                 is Action.Wait, is Action.Loop -> Unit
             }
         }
-        statusLine = context.getString(R.string.overlay_status_adjust)
+        statusLine = context.getString(R.string.overlay_status_ready)
         attachAll()
     }
 
@@ -168,9 +174,7 @@ internal class OverlayController(
         running = state is RunState.Active
         paused = (state as? RunState.Active)?.paused == true
         statusLine = when (state) {
-            RunState.Idle -> context.getString(
-                if (mode == Mode.Run) R.string.overlay_status_adjust else R.string.overlay_status_ready,
-            )
+            RunState.Idle -> context.getString(R.string.overlay_status_ready)
             is RunState.Active -> if (state.paused) {
                 context.getString(R.string.overlay_status_paused)
             } else {
@@ -181,7 +185,9 @@ internal class OverlayController(
                 else -> context.getString(R.string.overlay_status_stopped)
             }
         }
-        if (wasRunning != running) updateHandleTouchability()
+        val wasLocked = lockedForRun
+        if (!running) lockedForRun = false
+        if (wasRunning != running || wasLocked != lockedForRun) updateHandleTouchability()
         renderController()
     }
 
@@ -195,6 +201,8 @@ internal class OverlayController(
         targets.clear()
         mode = null
         collapsed = false
+        adjusting = false
+        lockedForRun = false
         running = false
         paused = false
     }
@@ -266,11 +274,20 @@ internal class OverlayController(
         buildController()
     }
 
-    private fun handleTouchable(): Boolean = when (mode) {
+    private fun handleTouchable(): Boolean = !lockedForRun && when (mode) {
         Mode.Quick -> !running
         Mode.Pick -> true
-        Mode.Run -> !running
+        Mode.Run -> adjusting && !running
         null -> false
+    }
+
+    /**
+     * Makes every marker pass touches through immediately. Call right before starting a run; the
+     * window change is applied asynchronously, so the caller waits briefly before the first gesture.
+     */
+    fun lockMarkersForRun() {
+        lockedForRun = true
+        updateHandleTouchability()
     }
 
     /** Current marker positions keyed by target (workflow step) id. */
@@ -338,8 +355,6 @@ internal class OverlayController(
                     if (!moved) {
                         v.performClick()
                         if (mode == Mode.Quick) toggle(handle.target)
-                    } else if (mode == Mode.Run) {
-                        listener.onTargetsMoved(currentPositions())
                     }
                 }
             }
@@ -351,6 +366,16 @@ internal class OverlayController(
         val half = markerSize / 2f
         handle.target.points[handle.pointIndex] =
             size.toNormalized(handle.params.x + half, handle.params.y + half)
+    }
+
+    /** Run mode: unlock markers for dragging, or lock them again and report the new positions. */
+    private fun setAdjusting(on: Boolean) {
+        if (mode != Mode.Run || running || adjusting == on) return
+        adjusting = on
+        statusLine = context.getString(if (on) R.string.overlay_status_adjust else R.string.overlay_status_ready)
+        updateHandleTouchability()
+        renderController()
+        if (!on) listener.onTargetsMoved(currentPositions())
     }
 
     /** Keeps a scroll's two handles the same distance apart by moving the other one by the same delta. */
@@ -489,7 +514,23 @@ internal class OverlayController(
                 })
                 root.addView(close())
             }
-            Mode.Quick, Mode.Run -> if (collapsed) {
+            Mode.Run -> if (collapsed) {
+                if (running) root.addView(stop())
+                root.addView(collapse())
+            } else if (adjusting) {
+                root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_adjust_done, primary = true) {
+                    setAdjusting(false)
+                })
+            } else {
+                root.addView(playPause())
+                root.addView(stop())
+                if (!running && targets.isNotEmpty()) {
+                    root.addView(iconButton(R.drawable.ic_overlay_move, R.string.overlay_adjust) { setAdjusting(true) })
+                }
+                root.addView(collapse())
+                root.addView(close())
+            }
+            Mode.Quick -> if (collapsed) {
                 if (running) root.addView(stop())
                 root.addView(collapse())
             } else {

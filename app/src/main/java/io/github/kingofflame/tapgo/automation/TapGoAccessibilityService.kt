@@ -25,6 +25,7 @@ import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -172,10 +173,21 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
             return
         }
         val minutes = options()?.maxRunMinutes ?: 60
-        when (val result = engine.start(workflow, maxRunDurationMs = minutes * 60_000L)) {
-            StartResult.Started, StartResult.AlreadyRunning -> Unit
-            is StartResult.Invalid -> showMessage(result.reasons.firstOrNull() ?: getString(R.string.overlay_add_target_first))
-            StartResult.ScreenUnavailable -> showMessage("The screen size could not be read. Try again.")
+        // Let target markers become pass-through before the first gesture, or it would land on them.
+        overlay?.lockMarkersForRun()
+        scope?.launch {
+            delay(MARKER_UNLOCK_SETTLE_MS)
+            when (val result = engine.start(workflow, maxRunDurationMs = minutes * 60_000L)) {
+                StartResult.Started, StartResult.AlreadyRunning -> Unit
+                is StartResult.Invalid -> {
+                    overlay?.setRunState(RunState.Idle)
+                    showMessage(result.reasons.firstOrNull() ?: getString(R.string.overlay_add_target_first))
+                }
+                StartResult.ScreenUnavailable -> {
+                    overlay?.setRunState(RunState.Idle)
+                    showMessage("The screen size could not be read. Try again.")
+                }
+            }
         }
     }
 
@@ -261,6 +273,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private companion object {
         const val QUICK_NAME = "Quick Auto Click"
+        const val MARKER_UNLOCK_SETTLE_MS = 250L
         val INTERVAL_PRESETS = listOf(50L, 100L, 250L, 500L, 1_000L, 2_000L, 5_000L)
     }
 }
