@@ -112,7 +112,7 @@ room {
 }
 
 // Release sanity check: fail a store-bound build that would ship test ad IDs or no signing key.
-val verifyReleaseConfig by tasks.registering {
+val verifyReleaseConfig = tasks.register("verifyReleaseConfig") {
     group = "verification"
     description = "Fails when tapgo.requireProductionConfig=true and production secrets are missing."
     val require = requireProductionConfig

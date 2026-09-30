@@ -133,7 +133,7 @@ fun QuickSettingsContent(quick: QuickSettings, onChange: (QuickSettings) -> Unit
             // Logarithmic slider from the minimum interval to 10 s.
             val min = Limits.MIN_QUICK_INTERVAL_MS.toFloat()
             val max = 10_000f
-            val pos = (kotlin.math.ln(quick.intervalMs.coerceIn(min.toLong(), max.toLong()) / min) / kotlin.math.ln(max / min)).toFloat()
+            val pos = (kotlin.math.ln(quick.intervalMs.coerceIn(min.toLong(), max.toLong()) / min) / kotlin.math.ln(max / min))
             Slider(
                 value = pos,
                 onValueChange = { v ->

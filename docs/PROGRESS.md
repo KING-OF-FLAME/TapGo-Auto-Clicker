@@ -20,7 +20,7 @@
 
 ## Verification log
 - 2026-09-30: `:core:test` 65/65 passing locally (JDK 21, Gradle 9.7.1) and in CI.
-- 2026-09-30: CI (ubuntu-latest): app unit tests, `lintDebug`, `assembleDebug`, `bundleRelease` — see Actions run history for the exact commit.
+- 2026-09-30: CI run #2 (ubuntu-latest, commit bdba02f): secret scan, metadata check, `:core:test`, `:app:testDebugUnitTest` (Robolectric), `:app:lintDebug`, `:app:assembleDebug`, `:app:bundleRelease` (R8 + resource shrinking) — all green.
 
 ## Deviations from the master plan (and why)
 - **No SYSTEM_ALERT_WINDOW**: floating controls use `TYPE_ACCESSIBILITY_OVERLAY` owned by the service → one sensitive permission instead of two. Overlay "permission education" is replaced by an explanation in Help & permissions.

@@ -53,7 +53,7 @@ fun BannerAd(surface: AdSurface, modifier: Modifier = Modifier) {
             val unitId = ads.bannerUnitId
             AndroidView(
                 modifier = Modifier.fillMaxWidth(),
-                factory = { context ->
+                factory = @Suppress("DEPRECATION") { context ->
                     AdView(context).apply {
                         setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
                         adUnitId = unitId
