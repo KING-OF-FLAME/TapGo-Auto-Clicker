@@ -16,7 +16,7 @@ _Paste (shortened) into Play Console → App content → App access → "All or 
 5. Home → **Build Workflow** → add steps → Save → **Run** → ▶ on the controls → ■ to stop.
 6. To see decline: Settings → Accessibility permission → **Decline**; automation can no longer start until consent is given again.
 
-**Ads:** Free users see labelled banners on Home/Workflows/Settings/About and, rarely, an interstitial after a finished run when returning to the app. Never in the floating controls, over other apps, or while automation runs.
+**Ads:** Free users see a labelled native ad card on Home and labelled banners on Workflows/Settings/About. There are no interstitial/full-screen ads. Never in the floating controls, over other apps, or while automation runs.
 
 **Purchases:** `remove_ads_lifetime`, `pro_lifetime` (one-time). Pro unlocks unlimited workflows, section loops, double tap and import/export.
 

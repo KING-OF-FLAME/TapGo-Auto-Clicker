@@ -20,9 +20,11 @@ import io.github.kingofflame.tapgo.core.model.ScrollDirection
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
 import org.junit.After
+import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,10 +39,29 @@ class GestureEndToEndTest {
     private lateinit var bridge: AutomationBridge
     private lateinit var scenario: ActivityScenario<GestureTestActivity>
 
-    // The default UiAutomation suppresses other accessibility services, which would switch TapGo off.
-    private fun shell(cmd: String) {
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-            .executeShellCommand(cmd).close()
+    companion object {
+        // The default UiAutomation suppresses other accessibility services, which would switch TapGo off.
+        private fun shell(cmd: String) {
+            InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+                .executeShellCommand(cmd).close()
+        }
+
+        /** Enabled once for the whole class so tests never race a service disconnect/reconnect. */
+        @BeforeClass
+        @JvmStatic
+        fun enableService() {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val component = "${context.packageName}/${TapGoAccessibilityService::class.java.name}"
+            shell("settings put secure enabled_accessibility_services $component")
+            shell("settings put secure accessibility_enabled 1")
+        }
+
+        @AfterClass
+        @JvmStatic
+        fun disableService() {
+            shell("settings delete secure enabled_accessibility_services")
+        }
     }
 
     private fun waitUntil(timeoutMs: Long, message: String, condition: () -> Boolean) {
@@ -54,9 +75,6 @@ class GestureEndToEndTest {
 
     @Before
     fun setUp() {
-        val component = "${context.packageName}/${TapGoAccessibilityService::class.java.name}"
-        shell("settings put secure enabled_accessibility_services $component")
-        shell("settings put secure accessibility_enabled 1")
         bridge = (context.applicationContext as TapGoApplication).container.automationBridge
         waitUntil(30_000, "accessibility service connects") { bridge.serviceConnected.value }
         GestureTestActivity.clicks.set(0)
@@ -68,7 +86,6 @@ class GestureEndToEndTest {
     fun tearDown() {
         instrumentation.runOnMainSync { bridge.stopEverything() }
         scenario.close()
-        shell("settings delete secure enabled_accessibility_services")
     }
 
     private fun centerOf(view: android.view.View): NormalizedPoint {

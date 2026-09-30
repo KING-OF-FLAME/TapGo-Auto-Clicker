@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import io.github.kingofflame.tapgo.core.ads.InterstitialCounters
 import io.github.kingofflame.tapgo.core.billing.CachedEntitlements
 import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.model.Limits
@@ -56,12 +55,6 @@ class SettingsRepository(private val context: Context) {
         val entPro = booleanPreferencesKey("ent_pro")
         val entRemoveAds = booleanPreferencesKey("ent_remove_ads")
         val entVerifiedAt = longPreferencesKey("ent_verified_at")
-
-        val adTotalRuns = intPreferencesKey("ad_total_runs")
-        val adRunsSince = intPreferencesKey("ad_runs_since")
-        val adLastShown = longPreferencesKey("ad_last_shown")
-        val adDay = longPreferencesKey("ad_day")
-        val adToday = intPreferencesKey("ad_today")
     }
 
     private val data = context.dataStore.data
@@ -90,15 +83,6 @@ class SettingsRepository(private val context: Context) {
         CachedEntitlements(Entitlements(pro = p[Keys.entPro] ?: false, removeAds = p[Keys.entRemoveAds] ?: false), at)
     }
 
-    val interstitialCounters: Flow<InterstitialCounters> = data.map { p ->
-        InterstitialCounters(
-            totalCompletedRuns = p[Keys.adTotalRuns] ?: 0,
-            runsSinceLastInterstitial = p[Keys.adRunsSince] ?: 0,
-            lastShownAtMs = p[Keys.adLastShown] ?: 0,
-            shownOnDay = p[Keys.adDay] ?: -1,
-            shownTodayCount = p[Keys.adToday] ?: 0,
-        )
-    }
 
     suspend fun current(): AppSettings = settings.first()
 
@@ -129,14 +113,4 @@ class SettingsRepository(private val context: Context) {
         it[Keys.entVerifiedAt] = cache.verifiedAtMs
     }
 
-    suspend fun updateInterstitialCounters(transform: (InterstitialCounters) -> InterstitialCounters) {
-        val updated = transform(interstitialCounters.first())
-        context.dataStore.edit {
-            it[Keys.adTotalRuns] = updated.totalCompletedRuns
-            it[Keys.adRunsSince] = updated.runsSinceLastInterstitial
-            it[Keys.adLastShown] = updated.lastShownAtMs
-            it[Keys.adDay] = updated.shownOnDay
-            it[Keys.adToday] = updated.shownTodayCount
-        }
-    }
 }

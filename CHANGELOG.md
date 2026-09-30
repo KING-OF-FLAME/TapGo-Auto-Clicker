@@ -16,6 +16,6 @@ All notable changes to TapGo. Format: [Keep a Changelog](https://keepachangelog.
 - Prominent Accessibility disclosure with accept/decline, re-openable from Settings; Help & permissions status screen.
 - Local persistence (Room + DataStore), versioned JSON import/export (Pro).
 - Google Play Billing one-time products: Remove Ads Lifetime, Pro Lifetime; offline entitlement cache.
-- AdMob banners and capped interstitials behind UMP consent, suppressed for ad-free users, during automation and in overlays.
+- AdMob native card (Home) and banners (Workflows, Settings, About) behind UMP consent, suppressed for ad-free users, during automation and in overlays. No interstitial ads.
 - Light/dark themes, dynamic colour option, splash screen, edge-to-edge.
 - Documentation for privacy, Data safety, Accessibility declaration, release, QA and Play Console launch.

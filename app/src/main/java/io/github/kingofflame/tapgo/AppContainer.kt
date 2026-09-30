@@ -28,7 +28,7 @@ class AppContainer(app: Application) {
     val settingsRepository = SettingsRepository(app)
     val automationBridge = AutomationBridge()
     val billing = BillingRepository(app, appScope, settingsRepository)
-    val ads = AdsManager(app, appScope, settingsRepository, billing, automationBridge, AdPolicy())
+    val ads = AdsManager(app, appScope, billing, automationBridge, AdPolicy())
 
     init {
         appScope.launch {
@@ -36,7 +36,6 @@ class AppContainer(app: Application) {
                 when (event) {
                     is BridgeEvent.RunFinished -> {
                         event.workflowId?.let { workflowRepository.markRun(it) }
-                        ads.onRunFinished()
                     }
                     is BridgeEvent.SaveQuickRequested -> saveQuickSession(event)
                 }

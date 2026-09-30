@@ -2,7 +2,7 @@
 
 ## App content → Ads
 **Does your app contain ads?** → **Yes, my app contains ads.**
-The free tier shows Google AdMob ads. Users who buy *Remove Ads Lifetime* or *Pro Lifetime* see none.
+The free tier shows Google AdMob ads (a native card on Home and banners on Workflows, Settings and About — no interstitial/full-screen ads). Users who buy *Remove Ads Lifetime* or *Pro Lifetime* see none.
 
 ## App content → Advertising ID
 **Does your app use advertising ID?** → **Yes.**
@@ -13,7 +13,6 @@ Purposes: **Advertising or marketing**, **Analytics**, **Fraud prevention, secur
 |---|---|---|
 | Native Advanced card, labelled "Ad" with AdChoices | Home (below recent workflows) | Same rules as banners |
 | Anchored adaptive banner, labelled "Advertisement" | Workflows, Settings, About | Only after onboarding, after UMP allows requests, not while automation or floating controls are active, never for ad-free users |
-| Interstitial | When the user returns to TapGo after a run finished/stopped | ≥ 3 total finished runs before the first one; ≥ 3 runs and ≥ 10 min between interstitials; ≤ 3 per day; never during onboarding, disclosure, paywall or automation |
 | Never | Floating overlay, over other apps, disclosure/permission screens, editor, Quick setup, paywall, before a requested action | Enforced centrally by `core/ads/AdPolicy.kt` (unit-tested) |
 
 All values are local constants in `AdConfig` (no remote config).

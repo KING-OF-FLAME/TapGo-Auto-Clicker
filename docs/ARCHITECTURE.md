@@ -24,7 +24,7 @@ TapGo is a single-process, offline-first Android app split into two Gradle modul
 │ validation/ WorkflowValidator      engine/ ExecutionPlan, WorkflowEngine,  │
 │ codec/  WorkflowCodec (versioned JSON)        GestureMapper, RunState      │
 │ billing/ Entitlements, Resolver, Reconciler   gate/ FeatureGate           │
-│ ads/    AdPolicy, AdConfig, InterstitialCounters                          │
+│ ads/    AdPolicy, AdConfig, AdContext (no interstitials)                  │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -62,12 +62,12 @@ Overlay windows belong to the process and disappear with it. When Android reconn
 
 ## Persistence
 * **Room** (`tapgo.db`, schema exported to `app/schemas`): one `workflows` table. Steps and repeat are stored as versioned JSON (`schema_version` column) produced by `WorkflowCodec`, so the step model can evolve without table migrations. No destructive migration fallback is configured.
-* **DataStore Preferences**: theme, dynamic colour, onboarding/consent flags, Quick settings, safety limits, cached entitlements, interstitial counters.
+* **DataStore Preferences**: theme, dynamic colour, onboarding/consent flags, Quick settings, safety limits, cached entitlements.
 * Backup and device-transfer are disabled (`allowBackup=false`, `data_extraction_rules.xml` excludes everything) so "workflows stay on this device" holds.
 
 ## Monetization
 * `BillingRepository` connects with exponential-backoff reconnection, queries `remove_ads_lifetime` and `pro_lifetime` (localized prices from Play), acknowledges purchases, and reconciles through `EntitlementReconciler` (Play authoritative; cache used offline).
-* `AdsManager` requests UMP consent only after onboarding and only for users without an ad-free entitlement, initializes the Mobile Ads SDK only when `canRequestAds()` is true, and asks `AdPolicy` before every banner/interstitial.
+* `AdsManager` requests UMP consent only after onboarding and only for users without an ad-free entitlement, initializes the Mobile Ads SDK only when `canRequestAds()` is true, and asks `AdPolicy` before every banner/native placement.
 
 ## Dependency injection
 A small manual container (`AppContainer`) created in `TapGoApplication`; exposed to Compose through `LocalAppContainer` and to the service through the `Application`. No reflection-based DI framework is needed at this size.

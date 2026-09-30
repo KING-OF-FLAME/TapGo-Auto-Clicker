@@ -63,8 +63,8 @@ Accessibility gesture injection, overlays, billing and ads cannot be verified in
 |---|---|---|
 | E1 | Debug build | Only Google test ads ("Test Ad" label) |
 | E2 | EEA debug geography | Consent form appears after onboarding, not before |
-| E3 | Run 3 workflows, return each time | First interstitial only after grace, then capped |
-| E4 | Overlay visible or automation running, open TapGo | No banner, no interstitial |
+| E3 | Run workflows and return to the app | No full-screen ads ever appear |
+| E4 | Overlay visible or automation running, open TapGo | No banner or native ad |
 | E5 | Buy Remove Ads | Banners vanish immediately |
 | E6 | Airplane mode | App fully usable; no ad placeholders |
 

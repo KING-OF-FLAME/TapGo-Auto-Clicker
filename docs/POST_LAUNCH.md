@@ -32,7 +32,7 @@ hi-IN (listing + UI) → es-419 → pt-BR → id-ID → vi-VN → tr-TR. Precond
 Use Play Console price experiments (one-time products) per country after ≥ 1,000 paywall views/month: e.g. India Pro ₹149 vs ₹199; Remove Ads ₹49 vs ₹79. Never show fake discounts or countdowns.
 
 ## Ad-frequency experiments (usability first)
-Change one `AdConfig` constant per release and compare retention (Console → Statistics → Retained installers / uninstall rate) and ad revenue: e.g. `runsBetweenInterstitials` 3 → 5; banner removed from Settings. Rollback if day-7 retention drops.
+Change one `AdConfig` constant per release and compare retention (Console → Statistics → Retained installers / uninstall rate) and ad revenue: e.g. banner removed from Settings, or native card moved lower on Home (TapGo deliberately has no interstitials). Rollback if day-7 retention drops.
 
 ## Privacy-respecting funnel metrics (Play Console only)
 Store listing visitors → installs (conversion), installs → uninstalls, in-app product purchases (Monetize → Financial reports), rating trend, vitals. In-app, only local counters that never leave the device.

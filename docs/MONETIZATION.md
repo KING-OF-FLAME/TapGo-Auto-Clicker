@@ -21,7 +21,7 @@ Product IDs: `remove_ads_lifetime`, `pro_lifetime` (one-time, non-consumable). P
 - A workflow that uses Pro steps can still be viewed/edited after a refund, but won't run until the Pro steps are disabled or Pro is restored.
 
 ## Ads
-See `ADS_DECLARATION_DRAFT.md` and `ADMOB_SETUP.md`. Frequency caps (local constants in `AdConfig`): grace of 3 finished runs, ≥ 3 runs and ≥ 10 minutes between interstitials, max 3/day; banners on Home, Workflows, Settings, About only.
+See `ADS_DECLARATION_DRAFT.md` and `ADMOB_SETUP.md`. TapGo has **no interstitial (full-screen) ads** — only a native card on Home and labelled banners on Workflows, Settings and About.
 
 ## Pricing experiments
 See `POST_LAUNCH.md`.

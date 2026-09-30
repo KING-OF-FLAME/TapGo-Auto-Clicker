@@ -29,14 +29,11 @@ fun adValue(key: String, env: String): String? =
 // Google's public test IDs. Debug builds ALWAYS use these so a debug build can never serve live ads.
 val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerId = "ca-app-pub-3940256099942544/9214589741"
-val testInterstitialId = "ca-app-pub-3940256099942544/1033173712"
 val testNativeId = "ca-app-pub-3940256099942544/2247696110"
 
 val prodAdMobAppId = adValue("admobAppId", "TAPGO_ADMOB_APP_ID")
 val prodBannerId = adValue("admobBannerId", "TAPGO_ADMOB_BANNER_ID")
 val prodNativeId = adValue("admobNativeId", "TAPGO_ADMOB_NATIVE_ID")
-// Optional: when absent, release builds simply show no interstitials.
-val prodInterstitialId = adValue("admobInterstitialId", "TAPGO_ADMOB_INTERSTITIAL_ID")
 val hasProductionAds = prodAdMobAppId != null && prodBannerId != null
 val requireProductionConfig = providers.gradleProperty("tapgo.requireProductionConfig").orNull == "true"
 
@@ -77,7 +74,6 @@ android {
             versionNameSuffix = "-debug"
             manifestPlaceholders["admobAppId"] = testAdMobAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$testBannerId\"")
-            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$testInterstitialId\"")
             buildConfigField("String", "ADMOB_NATIVE_ID", "\"$testNativeId\"")
             buildConfigField("boolean", "ADS_TEST_MODE", "true")
         }
@@ -88,11 +84,7 @@ android {
             signingConfigs.findByName("upload")?.let { signingConfig = it }
             manifestPlaceholders["admobAppId"] = prodAdMobAppId ?: testAdMobAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"${prodBannerId ?: testBannerId}\"")
-            // Never fall back to test units next to a production app ID; blank = placement disabled.
-            buildConfigField(
-                "String", "ADMOB_INTERSTITIAL_ID",
-                "\"${if (hasProductionAds) prodInterstitialId.orEmpty() else testInterstitialId}\"",
-            )
+            // Never fall back to a test unit next to a production app ID; blank = placement disabled.
             buildConfigField(
                 "String", "ADMOB_NATIVE_ID",
                 "\"${if (hasProductionAds) prodNativeId.orEmpty() else testNativeId}\"",

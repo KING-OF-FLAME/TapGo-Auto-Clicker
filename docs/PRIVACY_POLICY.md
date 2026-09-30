@@ -29,7 +29,7 @@ TapGo uses Android's AccessibilityService API **only** to:
 The service is configured so that it **cannot retrieve window content** and receives no accessibility events. TapGo does not read what is on your screen, does not record the screen or keystrokes, does not observe which apps you use, and never decides on its own what to press. **No data obtained through the Accessibility Service is collected, stored off your device, or shared with anyone.** Automation never starts automatically. You are shown this explanation in the app and must agree before TapGo opens Android's Accessibility settings; you can decline or withdraw consent and switch the service off at any time.
 
 ## 3. Advertising (Google AdMob and User Messaging Platform)
-If you have not purchased *Remove Ads* or *Pro*, TapGo shows ads provided by Google AdMob on some in-app screens, and occasionally a full-screen ad after an automation run has finished. Ads are never shown in the floating controls, over other apps, or while automation is running.
+If you have not purchased *Remove Ads* or *Pro*, TapGo shows ads provided by Google AdMob on some in-app screens (a native ad card on Home and banners on a few other screens). TapGo does not show full-screen ads. Ads are never shown in the floating controls, over other apps, or while automation is running.
 
 Where required by law (for example in the EEA, UK and Switzerland, and for certain US state privacy laws), Google's User Messaging Platform asks for your consent or choices before ads are requested. You can change your choices later in **Settings → Ad privacy choices** when available.
 

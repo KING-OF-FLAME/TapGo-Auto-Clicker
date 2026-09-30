@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity() {
             val settings = container.settingsRepository.settings.first()
             if (settings.onboardingComplete) {
                 container.ads.gatherConsent(this@MainActivity)
-                container.ads.maybeShowInterstitial(this@MainActivity)
             }
         }
     }
