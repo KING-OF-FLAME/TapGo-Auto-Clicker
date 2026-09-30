@@ -12,7 +12,7 @@ Short, step-by-step version of `ADMOB_SETUP.md`. You need: a Google account, and
 1. **Apps → Add app → Android**.
 2. "Is the app listed on a supported app store?" → **No** (choose Yes after your Play listing is live and link it).
 3. App name: **TapGo**. Keep user metrics on (optional) → **Add app**.
-4. Copy the **App ID** — looks like `ca-app-pub-1234567890123456~1234567890` (note the `~`).
+4. Copy the **App ID** — looks like `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY` (note the `~`).
 
 ## 3. Create two ad units
 1. In the TapGo app page → **Ad units → Add ad unit → Banner** → name `TapGo banner` → Create → copy the ID (`ca-app-pub-…/…`, note the `/`).
