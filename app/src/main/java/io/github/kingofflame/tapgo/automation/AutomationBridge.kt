@@ -36,6 +36,9 @@ data class PickResult(val requestId: String, val points: List<NormalizedPoint>)
 sealed interface BridgeEvent {
     data class RunFinished(val workflowId: String?, val outcome: RunOutcome) : BridgeEvent
     data class SaveQuickRequested(val targets: List<QuickTarget>, val settings: QuickSettings) : BridgeEvent
+
+    /** The user dragged a workflow's markers on the overlay; [workflow] carries the new positions. */
+    data class WorkflowPositionsChanged(val workflow: Workflow) : BridgeEvent
 }
 
 /** Implemented by the accessibility service while it is connected. */

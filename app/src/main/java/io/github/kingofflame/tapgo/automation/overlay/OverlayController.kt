@@ -53,6 +53,9 @@ internal class OverlayController(
 
         /** Quick mode: switch to the next tap interval preset. */
         fun onCycleInterval()
+
+        /** Run mode: the user dragged workflow markers to new positions (not running). */
+        fun onTargetsMoved(positions: Map<String, List<NormalizedPoint>>)
     }
 
     enum class Mode { Quick, Run, Pick }
@@ -62,6 +65,10 @@ internal class OverlayController(
         val swipe: Boolean,
         val points: MutableList<NormalizedPoint>,
         var enabled: Boolean,
+        /** Workflow step number shown on the marker (Run mode); null = numbered by position. */
+        val label: String? = null,
+        /** Scroll handles move together: the scroll keeps its direction and distance. */
+        val scroll: Boolean = false,
     )
 
     private class Handle(
@@ -115,19 +122,21 @@ internal class OverlayController(
     fun showRun(workflow: Workflow) {
         dismiss()
         mode = Mode.Run
-        workflow.steps.filter { it.enabled }.forEach { step ->
+        workflow.steps.forEachIndexed { index, step ->
+            if (!step.enabled) return@forEachIndexed
+            val n = (index + 1).toString()
             when (val a = step.action) {
-                is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true)
+                is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true, n)
                 is Action.Scroll -> a.path().let { (start, end) ->
-                    targets += Target(step.id, true, mutableListOf(start, end), true)
+                    targets += Target(step.id, true, mutableListOf(start, end), true, n, scroll = true)
                 }
                 is Action.Wait, is Action.Loop -> Unit
             }
         }
-        statusLine = context.getString(R.string.overlay_status_ready)
+        statusLine = context.getString(R.string.overlay_status_adjust)
         attachAll()
     }
 
@@ -159,7 +168,9 @@ internal class OverlayController(
         running = state is RunState.Active
         paused = (state as? RunState.Active)?.paused == true
         statusLine = when (state) {
-            RunState.Idle -> context.getString(R.string.overlay_status_ready)
+            RunState.Idle -> context.getString(
+                if (mode == Mode.Run) R.string.overlay_status_adjust else R.string.overlay_status_ready,
+            )
             is RunState.Active -> if (state.paused) {
                 context.getString(R.string.overlay_status_paused)
             } else {
@@ -258,22 +269,27 @@ internal class OverlayController(
     private fun handleTouchable(): Boolean = when (mode) {
         Mode.Quick -> !running
         Mode.Pick -> true
-        Mode.Run, null -> false
+        Mode.Run -> !running
+        null -> false
     }
+
+    /** Current marker positions keyed by target (workflow step) id. */
+    fun currentPositions(): Map<String, List<NormalizedPoint>> = targets.associate { it.id to it.points.toList() }
 
     private fun attachHandles(target: Target) {
         val size = screen()
         val number = targets.indexOf(target) + 1
+        val base = target.label ?: number.toString()
         target.points.forEachIndexed { index, point ->
             val label = when {
-                !target.swipe -> number.toString()
-                index == 0 -> number.toString()
-                else -> "$number›"
+                !target.swipe -> base
+                index == 0 -> base
+                else -> "$base›"
             }
             val accent = context.getColor(if (target.swipe) R.color.overlay_swipe else R.color.overlay_accent)
             val view = TargetMarkerView(context, label, accent).apply {
                 markerEnabled = target.enabled
-                passive = mode == Mode.Run
+                passive = !handleTouchable()
                 contentDescription = context.getString(R.string.overlay_target, number)
             }
             val params = baseParams(markerSize, markerSize, handleTouchable()).apply {
@@ -312,7 +328,9 @@ internal class OverlayController(
                         handle.params.x = (startX + dx.toInt()).coerceIn(-half, size.widthPx - 1 - half)
                         handle.params.y = (startY + dy.toInt()).coerceIn(-half, size.heightPx - 1 - half)
                         safeUpdate(v, handle.params)
+                        val before = handle.target.points[handle.pointIndex]
                         commit(handle, size)
+                        if (handle.target.scroll) moveScrollPartner(handle, before, size)
                         refreshLines()
                     }
                 }
@@ -320,6 +338,8 @@ internal class OverlayController(
                     if (!moved) {
                         v.performClick()
                         if (mode == Mode.Quick) toggle(handle.target)
+                    } else if (mode == Mode.Run) {
+                        listener.onTargetsMoved(currentPositions())
                     }
                 }
             }
@@ -331,6 +351,21 @@ internal class OverlayController(
         val half = markerSize / 2f
         handle.target.points[handle.pointIndex] =
             size.toNormalized(handle.params.x + half, handle.params.y + half)
+    }
+
+    /** Keeps a scroll's two handles the same distance apart by moving the other one by the same delta. */
+    private fun moveScrollPartner(handle: Handle, before: NormalizedPoint, size: ScreenSize) {
+        val after = handle.target.points[handle.pointIndex]
+        val dx = after.x - before.x
+        val dy = after.y - before.y
+        handles.filter { it.target === handle.target && it !== handle }.forEach { other ->
+            val p = other.target.points[other.pointIndex]
+            val moved = NormalizedPoint(p.x + dx, p.y + dy).clamped()
+            other.target.points[other.pointIndex] = moved
+            other.params.x = (size.toPixelX(moved.x) - markerSize / 2f).toInt()
+            other.params.y = (size.toPixelY(moved.y) - markerSize / 2f).toInt()
+            safeUpdate(other.view, other.params)
+        }
     }
 
     private fun toggle(target: Target) {

@@ -9,6 +9,8 @@ All notable changes to TapGo. Format: [Keep a Changelog](https://keepachangelog.
 - In-app guide for Android 13+ "App was denied access" (restricted settings) on APK installs, with an "Open App info" shortcut.
 - Emulator end-to-end CI test that enables the real accessibility service and verifies taps, scrolls and Stop.
 ### Changed
+- Run mode: workflow markers can be dragged on screen while stopped; new positions are saved to the workflow and shown in the editor. Markers show their step numbers; scroll markers move as a pair.
+- New steps start at spread-out positions instead of all in the screen centre.
 - Steps are turned on/off from the step menu; off steps show a clear "OFF" badge and a "Turn all on" banner (replaces the easy-to-miss per-step switch).
 - Quick Auto Click floating controls with draggable tap targets and swipe targets, enable/disable per target, save as workflow.
 - Visual workflow builder: tap, swipe, hold, wait; Pro double tap and section loops; reorder, duplicate, toggle, place on screen, preview with cycle-time estimate.

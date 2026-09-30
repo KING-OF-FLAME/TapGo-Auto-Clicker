@@ -30,4 +30,5 @@
     <string name="overlay_status_pick">Drag, then ✓</string>
     <string name="overlay_add_target_first">Add at least one enabled target first.</string>
     <string name="overlay_speed">Tap interval %1$s. Tap to change</string>
+    <string name="overlay_status_adjust">Drag to adjust</string>
 </resources>

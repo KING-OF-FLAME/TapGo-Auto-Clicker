@@ -38,6 +38,12 @@ class AppContainer(app: Application) {
                         event.workflowId?.let { workflowRepository.markRun(it) }
                     }
                     is BridgeEvent.SaveQuickRequested -> saveQuickSession(event)
+                    is BridgeEvent.WorkflowPositionsChanged -> {
+                        // Saved workflows keep the new marker positions automatically.
+                        if (workflowRepository.get(event.workflow.id) != null) {
+                            workflowRepository.save(event.workflow, billing.entitlements.value)
+                        }
+                    }
                 }
             }
         }

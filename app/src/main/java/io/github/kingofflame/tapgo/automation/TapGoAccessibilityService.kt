@@ -21,6 +21,7 @@ import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.QuickSessionBuilder
 import io.github.kingofflame.tapgo.core.model.QuickTarget
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -209,6 +210,13 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
     }
 
     override fun onMessage(text: String) = showMessage(text)
+
+    override fun onTargetsMoved(positions: Map<String, List<NormalizedPoint>>) {
+        val request = currentRequest as? SessionRequest.RunWorkflow ?: return
+        val updated = WorkflowEditing.applyPositions(request.workflow, positions)
+        currentRequest = request.copy(workflow = updated)
+        bridge.emit(BridgeEvent.WorkflowPositionsChanged(updated))
+    }
 
     override fun onCycleInterval() {
         val request = currentRequest as? SessionRequest.Quick ?: return

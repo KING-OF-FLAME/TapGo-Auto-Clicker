@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kingofflame.tapgo.AppContainer
+import io.github.kingofflame.tapgo.automation.BridgeEvent
 import io.github.kingofflame.tapgo.automation.PickKind
 import io.github.kingofflame.tapgo.automation.SessionRequest
 import io.github.kingofflame.tapgo.core.codec.WorkflowCodec
@@ -72,6 +73,19 @@ class EditorViewModel(
         }
         viewModelScope.launch {
             container.billing.entitlements.collect { e -> _state.update { it.copy(pro = e.pro) } }
+        }
+        viewModelScope.launch {
+            // Positions dragged on the floating overlay flow back into the open draft.
+            container.automationBridge.events.collect { event ->
+                if (event is BridgeEvent.WorkflowPositionsChanged && event.workflow.id == _state.value.draft.id) {
+                    val positions = WorkflowEditing.positionsOf(event.workflow)
+                    _state.update { s ->
+                        val draft = WorkflowEditing.applyPositions(s.draft, positions)
+                        savedState[KEY_DRAFT] = WorkflowCodec.encodeWorkflow(draft)
+                        s.copy(draft = draft, issues = WorkflowValidator.validate(draft))
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             container.automationBridge.pickResult.collect { result ->

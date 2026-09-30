@@ -88,6 +88,7 @@ import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import io.github.kingofflame.tapgo.ui.ActionText
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
@@ -309,11 +310,12 @@ private fun EditorContent(
         item {
             SectionHeader("Add step")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                val center = NormalizedPoint.Center
+                // Each new step starts at a different spot so markers don't stack on top of each other.
+                val center = WorkflowEditing.staggeredPoint(steps.size)
                 val options: List<Pair<Action, Boolean>> = listOf(
                     Action.Tap(center) to false,
-                    Action.Swipe(NormalizedPoint(0.5f, 0.7f), NormalizedPoint(0.5f, 0.3f)) to false,
-                    Action.Scroll() to false,
+                    Action.Swipe(NormalizedPoint(center.x, 0.7f), NormalizedPoint(center.x, 0.3f)) to false,
+                    Action.Scroll(anchor = NormalizedPoint(center.x, 0.5f)) to false,
                     Action.LongPress(center) to false,
                     Action.Wait(1_000) to false,
                     Action.DoubleTap(center) to true,
