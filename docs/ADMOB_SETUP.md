@@ -8,7 +8,8 @@ SDKs: `play-services-ads` 25.5.0, `user-messaging-platform` 4.0.0. Code: `app/..
 3. After the app is live, link it to the Play listing in AdMob (App settings → App store details).
 4. Create **app-ads.txt**: host at the root of your developer website domain (the website set in Play Console). If you use GitHub Pages, the file must be at the domain root (a user/org page such as `https://king-of-flame.github.io/app-ads.txt`), not a project sub-path.
 
-## 2. Inject IDs (never commit them)
+## 2. Inject IDs
+Owner IDs live in `app/admob.properties` (Banner + Native Advanced configured; interstitial optional). The sources below override that file:
 Release builds read, in order, `keystore.properties` or environment variables:
 ```
 admobAppId=ca-app-pub-…~…            (TAPGO_ADMOB_APP_ID)
@@ -32,7 +33,7 @@ admobInterstitialId=ca-app-pub-…/…   (TAPGO_ADMOB_INTERSTITIAL_ID)
 - Families: not enrolled; audience 18+.
 
 ## 5. Placement rules (enforced by `AdPolicy`)
-Banners: Home, Workflows, Settings, About only, labelled "Advertisement". Interstitial: only when returning to the app after a finished run, after a 3-run grace period, ≥ 3 runs and ≥ 10 min apart, ≤ 3/day. Never: overlay, over other apps, while automation or floating controls are active, onboarding, disclosure, help, editor, Quick setup, paywall.
+Native card on Home ("Ad" badge + AdChoices); banners on Workflows, Settings, About, labelled "Advertisement". Interstitial: only when returning to the app after a finished run, after a 3-run grace period, ≥ 3 runs and ≥ 10 min apart, ≤ 3/day. Never: overlay, over other apps, while automation or floating controls are active, onboarding, disclosure, help, editor, Quick setup, paywall.
 
 ## 6. "Contains ads" reminder
 Play Console → App content → **Ads** → "Yes, my app contains ads". Missing this is a common rejection reason.

@@ -49,6 +49,7 @@ jobs:
           TAPGO_ADMOB_APP_ID: ${{ secrets.TAPGO_ADMOB_APP_ID }}
           TAPGO_ADMOB_BANNER_ID: ${{ secrets.TAPGO_ADMOB_BANNER_ID }}
           TAPGO_ADMOB_INTERSTITIAL_ID: ${{ secrets.TAPGO_ADMOB_INTERSTITIAL_ID }}
+          TAPGO_ADMOB_NATIVE_ID: ${{ secrets.TAPGO_ADMOB_NATIVE_ID }}
         run: |
           echo "${{ secrets.TAPGO_UPLOAD_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export TAPGO_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"

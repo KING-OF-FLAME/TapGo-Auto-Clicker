@@ -14,18 +14,30 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+val admobProperties = Properties().apply {
+    val file = project.file("admob.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 fun releaseValue(key: String, env: String): String? =
     (keystoreProperties.getProperty(key) ?: providers.environmentVariable(env).orNull)?.takeIf { it.isNotBlank() }
+
+/** Ad IDs: secrets/env first, then the tracked app/admob.properties. */
+fun adValue(key: String, env: String): String? =
+    releaseValue(key, env) ?: admobProperties.getProperty(key)?.trim()?.takeIf { it.isNotBlank() }
 
 // Google's public test IDs. Debug builds ALWAYS use these so a debug build can never serve live ads.
 val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerId = "ca-app-pub-3940256099942544/9214589741"
 val testInterstitialId = "ca-app-pub-3940256099942544/1033173712"
+val testNativeId = "ca-app-pub-3940256099942544/2247696110"
 
-val prodAdMobAppId = releaseValue("admobAppId", "TAPGO_ADMOB_APP_ID")
-val prodBannerId = releaseValue("admobBannerId", "TAPGO_ADMOB_BANNER_ID")
-val prodInterstitialId = releaseValue("admobInterstitialId", "TAPGO_ADMOB_INTERSTITIAL_ID")
-val hasProductionAds = prodAdMobAppId != null && prodBannerId != null && prodInterstitialId != null
+val prodAdMobAppId = adValue("admobAppId", "TAPGO_ADMOB_APP_ID")
+val prodBannerId = adValue("admobBannerId", "TAPGO_ADMOB_BANNER_ID")
+val prodNativeId = adValue("admobNativeId", "TAPGO_ADMOB_NATIVE_ID")
+// Optional: when absent, release builds simply show no interstitials.
+val prodInterstitialId = adValue("admobInterstitialId", "TAPGO_ADMOB_INTERSTITIAL_ID")
+val hasProductionAds = prodAdMobAppId != null && prodBannerId != null
 val requireProductionConfig = providers.gradleProperty("tapgo.requireProductionConfig").orNull == "true"
 
 val appVersionName = providers.gradleProperty("tapgo.versionName").get()
@@ -66,6 +78,7 @@ android {
             manifestPlaceholders["admobAppId"] = testAdMobAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$testBannerId\"")
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$testInterstitialId\"")
+            buildConfigField("String", "ADMOB_NATIVE_ID", "\"$testNativeId\"")
             buildConfigField("boolean", "ADS_TEST_MODE", "true")
         }
         release {
@@ -75,7 +88,15 @@ android {
             signingConfigs.findByName("upload")?.let { signingConfig = it }
             manifestPlaceholders["admobAppId"] = prodAdMobAppId ?: testAdMobAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"${prodBannerId ?: testBannerId}\"")
-            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${prodInterstitialId ?: testInterstitialId}\"")
+            // Never fall back to test units next to a production app ID; blank = placement disabled.
+            buildConfigField(
+                "String", "ADMOB_INTERSTITIAL_ID",
+                "\"${if (hasProductionAds) prodInterstitialId.orEmpty() else testInterstitialId}\"",
+            )
+            buildConfigField(
+                "String", "ADMOB_NATIVE_ID",
+                "\"${if (hasProductionAds) prodNativeId.orEmpty() else testNativeId}\"",
+            )
             buildConfigField("boolean", "ADS_TEST_MODE", (!hasProductionAds).toString())
         }
     }

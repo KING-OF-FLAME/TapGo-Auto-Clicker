@@ -11,8 +11,8 @@ if echo "$tracked" | grep -Ei '\.(jks|keystore|p12|pem)$|(^|/)keystore\.properti
   fail=1
 fi
 
-# Production AdMob IDs must be injected at build time. Only Google's public test publisher is allowed.
-if git grep -nE 'ca-app-pub-[0-9]{16}' -- ':!scripts/check-no-secrets.sh' | grep -v 'ca-app-pub-3940256099942544'; then
+# AdMob IDs may only live in app/admob.properties (the owner's publisher) or be Google's test publisher.
+if git grep -nE 'ca-app-pub-[0-9]{16}' -- ':!scripts/check-no-secrets.sh' ':!app/admob.properties' | grep -v 'ca-app-pub-3940256099942544'; then
   echo "ERROR: a non-test AdMob ID is committed (listed above)."
   fail=1
 fi

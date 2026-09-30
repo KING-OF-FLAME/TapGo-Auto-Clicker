@@ -11,7 +11,8 @@ Purposes: **Advertising or marketing**, **Analytics**, **Fraud prevention, secur
 ## Placement summary (for your records and for reviewers)
 | Placement | Where | Rules |
 |---|---|---|
-| Anchored adaptive banner, labelled "Advertisement" | Home, Workflows, Settings, About | Only after onboarding, after UMP allows requests, not while automation or floating controls are active, never for ad-free users |
+| Native Advanced card, labelled "Ad" with AdChoices | Home (below recent workflows) | Same rules as banners |
+| Anchored adaptive banner, labelled "Advertisement" | Workflows, Settings, About | Only after onboarding, after UMP allows requests, not while automation or floating controls are active, never for ad-free users |
 | Interstitial | When the user returns to TapGo after a run finished/stopped | ≥ 3 total finished runs before the first one; ≥ 3 runs and ≥ 10 min between interstitials; ≤ 3 per day; never during onboarding, disclosure, paywall or automation |
 | Never | Floating overlay, over other apps, disclosure/permission screens, editor, Quick setup, paywall, before a requested action | Enforced centrally by `core/ads/AdPolicy.kt` (unit-tested) |
 

@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import io.github.kingofflame.tapgo.AppContainer
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.core.ads.AdSurface
 import io.github.kingofflame.tapgo.data.settings.AppSettings
@@ -30,18 +31,7 @@ import io.github.kingofflame.tapgo.data.settings.AppSettings
 fun BannerAd(surface: AdSurface, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current ?: return
     val ads = container.ads
-    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
-    val entitlements by container.billing.entitlements.collectAsStateWithLifecycle()
-    val canRequest by ads.canRequestAds.collectAsStateWithLifecycle()
-    val sdkReady by ads.sdkReady.collectAsStateWithLifecycle()
-    val runState by container.automationBridge.runState.collectAsStateWithLifecycle()
-    val overlay by container.automationBridge.overlayVisible.collectAsStateWithLifecycle()
-
-    // Reading the states above keeps this decision reactive.
-    val allowed = !entitlements.adFree && canRequest && sdkReady && !runState.isActive && !overlay &&
-        ads.bannerAllowed(surface, settings.onboardingComplete)
-    if (!allowed) return
-
+    if (!rememberAdAllowed(container, surface)) return
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             "Advertisement",
@@ -64,4 +54,19 @@ fun BannerAd(surface: AdSurface, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/** Shared, reactive ad gate for in-app placements (banner and native). */
+@Composable
+internal fun rememberAdAllowed(container: AppContainer, surface: AdSurface): Boolean {
+    val ads = container.ads
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
+    val entitlements by container.billing.entitlements.collectAsStateWithLifecycle()
+    val canRequest by ads.canRequestAds.collectAsStateWithLifecycle()
+    val sdkReady by ads.sdkReady.collectAsStateWithLifecycle()
+    val runState by container.automationBridge.runState.collectAsStateWithLifecycle()
+    val overlay by container.automationBridge.overlayVisible.collectAsStateWithLifecycle()
+    // Reading the states above keeps this decision reactive.
+    return !entitlements.adFree && canRequest && sdkReady && !runState.isActive && !overlay &&
+        ads.bannerAllowed(surface, settings.onboardingComplete)
 }

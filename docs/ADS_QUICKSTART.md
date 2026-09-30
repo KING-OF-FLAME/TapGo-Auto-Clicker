@@ -1,5 +1,7 @@
 # Ads quick start — how to add your AdMob details
 
+> **Current status:** the owner's IDs are configured in `app/admob.properties` — App ID, Banner (`TapGo_Banner_Main`) and Native Advanced (`TapGo_Home_Native_advanced`). No interstitial unit exists yet, so release builds show **no interstitials**; create an Interstitial unit and put its ID in `admobInterstitialId=` to enable them. Debug/test APKs always use Google test ads.
+
 Short, step-by-step version of `ADMOB_SETUP.md`. You need: a Google account, and (for step 6) the upload keystore from `RELEASE_GUIDE.md`.
 
 > **Never paste real ad IDs into the code or commit them.** Debug/test APKs always show Google *test* ads — that is expected. Real ads only appear in the signed release build.
@@ -28,7 +30,10 @@ You now have 3 values:
 ## 4. Consent message (required for EU/UK users)
 AdMob → **Privacy & messaging** → **European regulations** → Create message → select TapGo → add your privacy policy URL `https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html` → Publish. (Optional: **US state regulations** message too.) The app already shows it automatically when needed.
 
-## 5a. Put the IDs in — building on your computer
+## 5. Where the IDs go
+Edit `app/admob.properties` (tracked; AdMob IDs are not secrets — they are visible inside every APK). `keystore.properties` or `TAPGO_ADMOB_*` environment variables/GitHub secrets override it if you prefer not to commit them. Keys: `admobAppId`, `admobBannerId`, `admobNativeId`, `admobInterstitialId` (optional).
+
+## 5a. Signing on your computer
 Create a file named `keystore.properties` in the project root (it is git-ignored) — copy `keystore.properties.example` and fill in:
 ```
 admobAppId=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
@@ -41,7 +46,7 @@ keyPassword=…
 ```
 Then: `./gradlew :app:bundleRelease -Ptapgo.requireProductionConfig=true` → upload `app/build/outputs/bundle/release/app-release.aab` to Play Console.
 
-## 5b. Put the IDs in — building on GitHub (no Android Studio needed)
+## 5b. Signing on GitHub (no Android Studio needed)
 GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**, add:
 
 | Secret name | Value |

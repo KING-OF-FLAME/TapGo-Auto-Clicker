@@ -63,6 +63,10 @@ class AdsManager(
     private var interstitialOpportunity = false
 
     val bannerUnitId: String get() = BuildConfig.ADMOB_BANNER_ID
+    val nativeUnitId: String get() = BuildConfig.ADMOB_NATIVE_ID
+
+    /** Release builds without an interstitial unit ID show no interstitials at all. */
+    private val interstitialsConfigured: Boolean get() = BuildConfig.ADMOB_INTERSTITIAL_ID.isNotBlank()
 
     /** Called from the main activity once onboarding is complete. Never on first launch before consent. */
     fun gatherConsent(activity: Activity) {
@@ -126,6 +130,7 @@ class AdsManager(
     }
 
     private fun loadInterstitial() {
+        if (!interstitialsConfigured) return
         if (interstitial != null || loadingInterstitial || billing.entitlements.value.adFree) return
         loadingInterstitial = true
         InterstitialAd.load(
@@ -150,6 +155,7 @@ class AdsManager(
      * and [AdPolicy] allows it; otherwise does nothing.
      */
     fun maybeShowInterstitial(activity: Activity) {
+        if (!interstitialsConfigured) return
         if (!interstitialOpportunity) return
         interstitialOpportunity = false
         scope.launch {

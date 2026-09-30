@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.LocalAppContainer
-import io.github.kingofflame.tapgo.ads.BannerAd
+import io.github.kingofflame.tapgo.ads.NativeAdCard
 import io.github.kingofflame.tapgo.automation.AccessibilityStatus
 import io.github.kingofflame.tapgo.core.ads.AdSurface
 import io.github.kingofflame.tapgo.core.billing.Entitlements
@@ -246,7 +246,7 @@ fun HomeContent(
                 }
             }
         }
-        item { BannerAd(AdSurface.Home) }
+        item { NativeAdCard(AdSurface.Home) }
     }
 }
 
