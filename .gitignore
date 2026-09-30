@@ -39,3 +39,5 @@ fastlane/screenshots/screenshots.html
 fastlane/test_output/
 Gemfile.lock
 vendor/bundle/
+node_modules/
+.render-*.html

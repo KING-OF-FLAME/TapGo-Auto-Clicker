@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapGo - Auto Clicker for Android</title>
+<meta name="description" content="TapGo is an offline-first auto clicker and gesture workflow builder for Android: auto tap, swipe, hold and wait steps that you configure, with pause and stop at any time. No account; workflows stay on your device.">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="TapGo - Auto Clicker">
+<meta property="og:description" content="Auto tap and swipe with visual workflows. Private, offline, you stay in control.">
+<meta property="og:image" content="feature.png">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "TapGo - Auto Clicker",
+  "operatingSystem": "Android 8.0 or later",
+  "applicationCategory": "UtilitiesApplication",
+  "description": "Offline-first auto clicker and gesture workflow builder with tap, swipe, hold, wait and loop steps that the user configures.",
+  "image": "icon.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Why does TapGo need the Accessibility permission?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Android only lets apps perform taps and swipes through the Accessibility Service API. TapGo uses it only to perform the gestures you configure and to show its floating controls. It does not read screen content or collect personal data through it."}},
+    {"@type": "Question", "name": "Does TapGo need an account or internet?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No account is needed and automation works offline. The free version uses the internet only to show ads; purchases use Google Play."}},
+    {"@type": "Question", "name": "Where are my workflows stored?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Only on your device. They are not uploaded to any cloud and are excluded from Android backup. Pro users can export a file to a location they choose."}},
+    {"@type": "Question", "name": "How do I stop an automation?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Press the red Stop button in the floating controls, stop it from the TapGo home screen, turn the screen off, or switch the service off in Android settings. Every run also stops after the maximum run time you set."}},
+    {"@type": "Question", "name": "What does Pro include?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Pro is a one-time purchase that adds unlimited saved workflows, section loops, double tap steps, import and export, and removes ads. A separate one-time purchase removes ads only."}}
+  ]
+}
+</script>
+<style>
+  :root{--bg:#fbf7f4;--fg:#1f1a18;--muted:#5d4d48;--card:#fff;--line:#eadfd9;--accent:#b8341a;--ink:#14121a;--flame:#ff5a36;--ember:#ff8a3d}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f0e13;--fg:#ede6e3;--muted:#cfc4cc;--card:#1b1920;--line:#2a2630;--accent:#ff8a6b}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--accent)}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+  header.hero{background:linear-gradient(150deg,#14121a,#2a1d2f);color:#fff;padding:56px 0 64px}
+  .hero .wrap{display:grid;grid-template-columns:1.2fr .8fr;gap:32px;align-items:center}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:800}
+  .brand img{width:44px;height:44px;border-radius:12px}
+  h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.05;letter-spacing:-.03em;margin:24px 0 12px}
+  .lede{font-size:1.2rem;color:#e8dcd8;max-width:36ch}
+  .cta{display:inline-block;margin-top:24px;padding:14px 22px;border-radius:999px;background:linear-gradient(90deg,var(--flame),var(--ember));color:#fff;font-weight:700;text-decoration:none}
+  .note{font-size:.9rem;color:#cbbfc6;margin-top:10px}
+  .ring{justify-self:center;width:min(280px,70vw);aspect-ratio:1;border-radius:50%;border:22px solid var(--ember);display:grid;place-items:center;box-shadow:0 0 120px rgba(255,90,54,.35)}
+  .ring span{width:34%;aspect-ratio:1;border-radius:50%;background:var(--flame)}
+  section{padding:48px 0}
+  h2{font-size:1.8rem;letter-spacing:-.02em;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .card h3{margin:0 0 6px;font-size:1.1rem}
+  .card p{margin:0;color:var(--muted)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+  summary{font-weight:700;cursor:pointer}
+  footer{padding:32px 0 48px;color:var(--muted);font-size:.95rem;border-top:1px solid var(--line)}
+  @media (max-width:760px){.hero .wrap{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.ring{display:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="brand"><img src="icon.png" alt="" width="44" height="44"> TapGo</div>
+      <h1>Auto tap and swipe, exactly the way you set it up.</h1>
+      <p class="lede">An offline-first auto clicker and visual gesture workflow builder for Android. No account. Workflows stay on your device.</p>
+      <!-- Replace href with your Play Store URL after publishing: https://play.google.com/store/apps/details?id=io.github.kingofflame.tapgo -->
+      <a class="cta" href="#get">Get it on Google Play</a>
+      <p class="note">Coming soon to Google Play · Android 8.0+</p>
+    </div>
+    <div class="ring" aria-hidden="true"><span></span></div>
+  </div>
+</header>
+
+<main>
+<section class="wrap" aria-labelledby="features">
+  <h2 id="features">What TapGo does</h2>
+  <div class="grid">
+    <div class="card"><h3>Quick Auto Click</h3><p>Floating controls with draggable numbered targets. Choose an interval from 50 ms, repeat until you stop or for a set number of rounds.</p></div>
+    <div class="card"><h3>Visual workflows</h3><p>Chain tap, swipe, hold and wait steps on a timeline. Reorder, duplicate, enable or disable steps and preview each round.</p></div>
+    <div class="card"><h3>You stay in control</h3><p>Automation starts only when you press Play. A red Stop button is always visible; runs stop at your max run time or when the screen turns off.</p></div>
+    <div class="card"><h3>Private by design</h3><p>No sign-in, no TapGo servers, no cloud sync. TapGo does not read what is on your screen.</p></div>
+    <div class="card"><h3>Swipe precisely</h3><p>Place start and end handles on screen or fine-tune positions and durations with sliders.</p></div>
+    <div class="card"><h3>Pro, once</h3><p>Unlimited workflows, section loops, double tap, import/export and no ads — a one-time purchase, no subscription.</p></div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="plans">
+  <h2 id="plans">Free and Pro</h2>
+  <table>
+    <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+    <tbody>
+      <tr><td>Tap, multi-tap, swipe, hold, wait</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Quick Auto Click</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Saved workflows</td><td>3</td><td>Unlimited</td></tr>
+      <tr><td>Section loops and double tap</td><td>—</td><td>✓</td></tr>
+      <tr><td>Import / export</td><td>—</td><td>✓</td></tr>
+      <tr><td>Ads</td><td>Yes</td><td>None</td></tr>
+    </tbody>
+  </table>
+  <p>Prices are shown in the app by Google Play in your local currency. A separate one-time purchase removes ads only.</p>
+</section>
+
+<section class="wrap" aria-labelledby="faq">
+  <h2 id="faq">FAQ</h2>
+  <details><summary>Why does TapGo need the Accessibility permission?</summary><p>Android only lets apps perform taps and swipes through the Accessibility Service API. TapGo uses it only to perform the gestures you configure and to show its floating controls. It does not read screen content, and it does not collect or share personal data through this permission. TapGo explains this in the app and asks for your consent before opening Android settings.</p></details>
+  <details><summary>Does TapGo need an account or internet?</summary><p>No account is needed and automation works offline. The free version uses the internet only to show ads; purchases use Google Play.</p></details>
+  <details><summary>Where are my workflows stored?</summary><p>Only on your device. They are not uploaded and are excluded from Android backup. Pro users can export a file to a location they choose.</p></details>
+  <details><summary>How do I stop an automation?</summary><p>Press the red Stop button in the floating controls, stop it from the TapGo home screen, turn the screen off, or switch the service off in Android settings. Every run also stops at the maximum run time you choose.</p></details>
+  <details><summary>Why don't taps work in some apps?</summary><p>Some apps block automated gestures. TapGo performs only standard Android gestures and cannot bypass an app's restrictions. Please follow the terms of the apps and games you use.</p></details>
+  <details><summary>The service keeps turning off.</summary><p>Some phones stop background services to save battery. Set TapGo's battery usage to Unrestricted. The in-app Help &amp; permissions screen has device-specific tips.</p></details>
+</section>
+
+<section class="wrap" id="get" aria-labelledby="support">
+  <h2 id="support">Support</h2>
+  <p>Email: <a href="mailto:support@example.com">support@example.com</a> <!-- owner: replace --></p>
+  <p>Google Play: link will appear here after publication.</p>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="privacy.html">Privacy policy</a> · TapGo is not affiliated with any other app or game. Use automation responsibly.</p>
+    <p>© 2026 TapGo</p>
+  </div>
+</footer>
+</body>
+</html>

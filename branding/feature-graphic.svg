@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14121A"/>
+      <stop offset="1" stop-color="#241B2E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FF5A36" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF5A36" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <circle cx="790" cy="250" r="230" fill="url(#glow)"/>
+  <!-- tap ring motif -->
+  <g transform="translate(790 250)">
+    <circle r="120" fill="none" stroke="#FF8A3D" stroke-width="22" opacity="0.95"/>
+    <circle r="190" fill="none" stroke="#FF8A3D" stroke-width="6" opacity="0.25"/>
+    <circle r="52" fill="#FF5A36"/>
+    <path d="M88,-102L108,-122M118,-52L144,-56M52,-128L56,-154" stroke="#FFC857" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <!-- swipe motif -->
+  <path d="M440,430 C530,430 590,390 650,345" fill="none" stroke="#2EC4B6" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 18"/>
+  <text x="80" y="215" font-family="Roboto, Arial, sans-serif" font-weight="900" font-size="104" fill="#FFFFFF" letter-spacing="-3">TapGo</text>
+  <text x="84" y="280" font-family="Roboto, Arial, sans-serif" font-weight="700" font-size="38" fill="#FFB49F">Auto tap · swipe · workflows</text>
+  <text x="84" y="330" font-family="Roboto, Arial, sans-serif" font-weight="400" font-size="28" fill="#CFC4CC">Private, offline, you stay in control</text>
+</svg>

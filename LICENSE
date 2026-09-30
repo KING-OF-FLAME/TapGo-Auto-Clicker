@@ -1,0 +1,12 @@
+Copyright (c) 2026 TapGo contributors (repository owner: king-of-flame). All rights reserved.
+
+This source code and all associated assets are proprietary. No license is granted to copy,
+modify, distribute, sublicense or use this software or its assets, in whole or in part, except
+with the prior written permission of the copyright holder.
+
+Third-party libraries used by this project remain under their own licenses (Apache License 2.0
+for AndroidX, Kotlin and kotlinx libraries; the Android Software Development Kit License for
+Google Play Billing, Google Mobile Ads and the User Messaging Platform).
+
+NOTE TO OWNER: If you prefer an open-source license, replace this file (e.g. with Apache-2.0)
+before publishing the repository publicly.

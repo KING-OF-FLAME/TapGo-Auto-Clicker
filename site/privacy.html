@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapGo Privacy Policy</title>
+<meta name="description" content="Privacy policy for TapGo - Auto Clicker for Android.">
+<style>
+:root{--bg:#fbf7f4;--fg:#1f1a18;--muted:#53443f;--accent:#b8341a;--line:#e7dcd6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0e13;--fg:#ede6e3;--muted:#cfc4cc;--accent:#ff8a6b;--line:#2a2630}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:1.9rem;line-height:1.2}h2{margin-top:2rem;font-size:1.25rem}
+a{color:var(--accent);word-break:break-word}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+nav{margin-bottom:24px}
+</style>
+</head>
+<body><main>
+<nav><a href="index.html">&larr; TapGo home</a></nav>
+<h1>TapGo - Auto Clicker — Privacy Policy</h1>
+<p><em>Effective date: 30 September 2026</em></p>
+<p>This policy explains how the Android app <strong>TapGo - Auto Clicker</strong> ("TapGo", "we") handles information. TapGo is developed by the owner of the <code>king-of-flame</code> GitHub account ("the developer"). Contact: <strong>support@example.com</strong> <em>(owner: replace before publishing)</em>.</p>
+<h2>Summary</h2>
+<ul>
+<li>No account, no sign-in, and no TapGo servers. We do not operate any backend.</li>
+<li>Your workflows and settings are stored <strong>only on your device</strong> and are excluded from cloud backup.</li>
+<li>TapGo's Accessibility service performs only the gestures you configure and start. It <strong>does not read, collect or share screen content</strong>.</li>
+<li>Free users see ads served by <strong>Google AdMob</strong>. AdMob and Google's consent tool process data as described below. Buying *Remove Ads* or *Pro* stops ad requests.</li>
+<li>Purchases are processed by <strong>Google Play</strong>.</li>
+</ul>
+<h2>1. Information stored on your device</h2>
+<div class="table-wrap"><table>
+<tr><th>Data</th><th>Purpose</th><th>Leaves the device?</th></tr>
+<tr><td>Workflows (names, step types, on-screen positions stored as percentages, timings, repeat settings)</td><td>Run and edit your automations</td><td>No. Only if <strong>you</strong> export a file, which is saved where you choose.</td></tr>
+<tr><td>Preferences (theme, safety limits, Quick Auto Click settings, whether you accepted the Accessibility notice)</td><td>App behaviour</td><td>No</td></tr>
+<tr><td>Cached purchase status</td><td>Keep Pro/Remove Ads working offline</td><td>No</td></tr>
+<tr><td>Ad frequency counters (number of finished runs, last ad time)</td><td>Limit how often ads appear</td><td>No</td></tr>
+</table></div>
+<p>This data is removed when you uninstall TapGo or clear its storage. Android backup and device-transfer are disabled for TapGo.</p>
+<h2>2. Accessibility Service</h2>
+<p>TapGo uses Android's AccessibilityService API <strong>only</strong> to:</p>
+<ol>
+<li>perform the tap, double-tap, swipe, hold and wait steps that you create and explicitly start; and</li>
+<li>display TapGo's floating Play/Pause/Stop controls and target markers.</li>
+</ol>
+<p>The service is configured so that it <strong>cannot retrieve window content</strong> and receives no accessibility events. TapGo does not read what is on your screen, does not record the screen or keystrokes, does not observe which apps you use, and never decides on its own what to press. <strong>No data obtained through the Accessibility Service is collected, stored off your device, or shared with anyone.</strong> Automation never starts automatically. You are shown this explanation in the app and must agree before TapGo opens Android's Accessibility settings; you can decline or withdraw consent and switch the service off at any time.</p>
+<h2>3. Advertising (Google AdMob and User Messaging Platform)</h2>
+<p>If you have not purchased *Remove Ads* or *Pro*, TapGo shows ads provided by Google AdMob on some in-app screens, and occasionally a full-screen ad after an automation run has finished. Ads are never shown in the floating controls, over other apps, or while automation is running.</p>
+<p>Where required by law (for example in the EEA, UK and Switzerland, and for certain US state privacy laws), Google's User Messaging Platform asks for your consent or choices before ads are requested. You can change your choices later in <strong>Settings → Ad privacy choices</strong> when available.</p>
+<p>Google may collect and process, for example: device identifiers such as the <strong>Android advertising ID</strong>, IP address and approximate location derived from it, device and app information, ad interaction data, and diagnostics — for advertising, measurement, analytics and fraud prevention. Depending on your consent and region, ads may be personalized. See:</p>
+<ul>
+<li>How Google uses information from sites or apps that use its services: <a href="https://policies.google.com/technologies/partner-sites">https://policies.google.com/technologies/partner-sites</a></li>
+<li>Google Privacy Policy: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></li>
+</ul>
+<p>You can reset or delete your advertising ID in Android Settings → Google → Ads (or Privacy → Ads).</p>
+<h2>4. Purchases (Google Play Billing)</h2>
+<p>Purchases of *Remove Ads Lifetime* and *Pro Lifetime* are processed by Google Play. TapGo receives the purchase status, product ID and a purchase token from Google Play to unlock features; payment details are handled by Google and never received by TapGo. Google Play's privacy policy applies.</p>
+<h2>5. What we do not do</h2>
+<ul>
+<li>We do not sell personal data.</li>
+<li>We do not include analytics or crash-reporting SDKs of our own.</li>
+<li>We do not request location, contacts, camera, microphone, SMS, call logs or files access (import/export uses Android's file picker, which only gives access to the file you choose).</li>
+</ul>
+<h2>6. Children</h2>
+<p>TapGo is not directed to children under 13 (or the equivalent minimum age in your country) and is not designed for them.</p>
+<h2>7. Security</h2>
+<p>Data stays in TapGo's private app storage protected by Android's application sandbox. Exported workflow files are plain JSON and are protected only by where you store them.</p>
+<h2>8. Your rights</h2>
+<p>Because the developer does not hold any of your data, access or deletion requests concerning TapGo's own data are fulfilled by clearing TapGo's storage or uninstalling. For data processed by Google (ads, purchases), use Google's tools and policies linked above. You may contact us with any privacy question.</p>
+<h2>9. Changes</h2>
+<p>We will update this policy when the app's data practices change and revise the effective date above. Material changes will be highlighted in the app's release notes.</p>
+</main></body></html>

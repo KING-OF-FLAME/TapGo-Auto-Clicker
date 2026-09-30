@@ -23,6 +23,14 @@ jobs:
       - name: Secret scan
         run: bash scripts/check-no-secrets.sh
 
+      - name: Store metadata check
+        run: python3 scripts/check-store-metadata.py
+
+      - name: Privacy policy HTML is up to date
+        run: |
+          python3 scripts/md2html.py docs/PRIVACY_POLICY.md /tmp/privacy.html "TapGo Privacy Policy"
+          diff -q /tmp/privacy.html site/privacy.html
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

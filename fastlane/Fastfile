@@ -1,0 +1,46 @@
+default_platform(:android)
+
+platform :android do
+  desc "Unit tests, lint and debug build"
+  lane :ci do
+    gradle(task: ":core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug")
+  end
+
+  desc "Check the service-account key can access the Play Developer API"
+  lane :validate_key do
+    validate_play_store_json_key(json_key: ENV["SUPPLY_JSON_KEY"])
+  end
+
+  desc "Build a production-configured AAB and upload it to the internal track as a draft"
+  lane :internal do
+    gradle(task: ":app:bundleRelease", properties: { "tapgo.requireProductionConfig" => "true" })
+    upload_to_play_store(
+      track: "internal",
+      release_status: "draft",
+      aab: "app/build/outputs/bundle/release/app-release.aab",
+      mapping: "app/build/outputs/mapping/release/mapping.txt",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Promote a track, e.g. fastlane promote from:internal to:production rollout:0.1"
+  lane :promote do |options|
+    upload_to_play_store(
+      track: options[:from] || "internal",
+      track_promote_to: options[:to] || "production",
+      rollout: (options[:rollout] || "0.1").to_s,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Upload store listing text (and images when present)"
+  lane :metadata do
+    sh("python3 ../scripts/check-store-metadata.py")
+    upload_to_play_store(skip_upload_aab: true, skip_upload_changelogs: false)
+  end
+end

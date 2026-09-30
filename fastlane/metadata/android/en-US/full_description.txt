@@ -1,0 +1,39 @@
+TapGo is an auto clicker and gesture workflow builder for Android. Set up the taps, swipes and holds you want, choose the timing, and press Play. TapGo repeats exactly what you configured — nothing more.
+
+QUICK AUTO CLICK
+• Show floating controls over any screen and drag numbered targets where you want to tap
+• Add more tap targets or a swipe with start and end handles
+• Pick an interval from 50 ms to minutes, and repeat until you stop or for a fixed number of rounds
+• Tap a target to switch it off without deleting it
+• Save a Quick session as a reusable workflow
+
+VISUAL WORKFLOW BUILDER
+• Build a timeline from tap, swipe, hold and wait steps
+• Reorder, duplicate, enable or disable any step
+• Place steps directly on the screen or fine-tune positions and timing with sliders
+• Preview the sequence and see how long each round takes before you run it
+• Repeat the whole workflow, with an optional pause between rounds
+
+ALWAYS IN CONTROL
+• Automation only starts when you press Play
+• A red Stop button is always on screen; pause and resume at any time
+• Safety limits: a minimum gap between gestures, a maximum run time, and an automatic stop when the screen turns off
+
+PRIVATE BY DESIGN
+• No account and no sign-in
+• Workflows are stored only on your device and are not uploaded to any cloud
+• TapGo does not read what is on your screen
+
+TAPGO PRO (one-time purchase)
+• Unlimited saved workflows (the free version keeps 3)
+• Section loops: repeat part of a workflow several times
+• Double tap steps
+• Import and export workflow files
+• No ads
+
+You can also remove ads only, with a separate one-time purchase.
+
+ACCESSIBILITY SERVICE
+TapGo uses Android's Accessibility Service API to perform the gestures you set up and to show its floating controls. This permission is needed because Android only allows apps to perform taps and swipes through this API. TapGo does not read screen content, does not collect or share personal data through this permission, and never presses anything on its own. You can switch the service off at any time in Android settings.
+
+Please use automation responsibly and follow the terms of the apps and games you use. TapGo is not affiliated with any other app or game.

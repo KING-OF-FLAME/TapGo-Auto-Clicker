@@ -1,0 +1,5 @@
+First release of TapGo:
+• Quick Auto Click with floating controls and draggable tap/swipe targets
+• Visual workflow builder with tap, swipe, hold and wait steps
+• Pause and stop at any time; safety limits built in
+• Workflows stay on your device

@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+  Screenshot composer. Put a REAL device capture at branding/raw/<n>.png, then render with
+  `node branding/render.mjs --screens`. Captions must describe features that exist in the build.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;font-family:Roboto,Arial,sans-serif}
+  body{background:linear-gradient(160deg,#14121A 0%,#2A1D2F 100%);color:#fff;display:flex;flex-direction:column;align-items:center}
+  body.light{background:linear-gradient(160deg,#FFF3EE 0%,#FBF7F4 100%);color:#14121A}
+  h1{font-size:76px;font-weight:900;letter-spacing:-2px;line-height:1.05;text-align:center;margin:120px 80px 16px}
+  p{font-size:36px;opacity:.8;margin:0 80px 60px;text-align:center}
+  .phone{width:760px;height:1450px;border-radius:64px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.45);border:14px solid #0A090D;background:#000}
+  .phone img{width:100%;height:100%;object-fit:cover;object-position:top}
+  .accent{color:#FF8A3D}
+</style>
+</head>
+<body class="${theme}">
+  <h1>${caption}</h1>
+  <p>${sub}</p>
+  <div class="phone"><img src="raw/${n}.png" alt=""></div>
+</body>
+</html>
