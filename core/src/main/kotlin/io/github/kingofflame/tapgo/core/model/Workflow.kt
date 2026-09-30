@@ -1,0 +1,105 @@
+package io.github.kingofflame.tapgo.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+/**
+ * A point expressed as a fraction of the full display size (0.0 – 1.0 on each axis).
+ *
+ * Storing fractions instead of pixels keeps saved workflows stable across density changes,
+ * display-size settings and devices. The engine converts to pixels right before dispatch.
+ */
+@Serializable
+data class NormalizedPoint(val x: Float, val y: Float) {
+    val isInBounds: Boolean get() = x in 0f..1f && y in 0f..1f && !x.isNaN() && !y.isNaN()
+
+    fun clamped(): NormalizedPoint = NormalizedPoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+
+    companion object {
+        val Center = NormalizedPoint(0.5f, 0.5f)
+    }
+}
+
+/** One deterministic, user-defined action. Nothing here observes or interprets the screen. */
+@Serializable
+sealed interface Action {
+
+    @Serializable
+    @SerialName("tap")
+    data class Tap(
+        val point: NormalizedPoint,
+        val durationMs: Long = Limits.DEFAULT_TAP_DURATION_MS,
+    ) : Action
+
+    @Serializable
+    @SerialName("double_tap")
+    data class DoubleTap(
+        val point: NormalizedPoint,
+        val durationMs: Long = Limits.DEFAULT_TAP_DURATION_MS,
+        val gapMs: Long = Limits.DEFAULT_DOUBLE_TAP_GAP_MS,
+    ) : Action
+
+    @Serializable
+    @SerialName("swipe")
+    data class Swipe(
+        val start: NormalizedPoint,
+        val end: NormalizedPoint,
+        val durationMs: Long = Limits.DEFAULT_SWIPE_DURATION_MS,
+    ) : Action
+
+    @Serializable
+    @SerialName("long_press")
+    data class LongPress(
+        val point: NormalizedPoint,
+        val durationMs: Long = Limits.DEFAULT_LONG_PRESS_MS,
+    ) : Action
+
+    @Serializable
+    @SerialName("wait")
+    data class Wait(val durationMs: Long) : Action
+
+    /**
+     * Repeats the [span] steps directly above this one so that section runs [times] times in total.
+     * Sections cannot contain another loop.
+     */
+    @Serializable
+    @SerialName("loop")
+    data class Loop(val times: Int, val span: Int) : Action
+
+    val isGesture: Boolean
+        get() = this is Tap || this is DoubleTap || this is Swipe || this is LongPress
+}
+
+@Serializable
+data class Step(
+    val id: String = newId(),
+    val action: Action,
+    val enabled: Boolean = true,
+)
+
+@Serializable
+sealed interface Repeat {
+    @Serializable
+    @SerialName("times")
+    data class Times(val count: Int) : Repeat
+
+    @Serializable
+    @SerialName("until_stopped")
+    data object UntilStopped : Repeat
+}
+
+@Serializable
+data class Workflow(
+    val id: String = newId(),
+    val name: String,
+    val steps: List<Step>,
+    val repeat: Repeat = Repeat.Times(1),
+    val cycleDelayMs: Long = 0,
+    val createdAtMs: Long = 0,
+    val updatedAtMs: Long = 0,
+) {
+    val enabledGestureCount: Int get() = steps.count { it.enabled && it.action.isGesture }
+}
+
+fun newId(): String = UUID.randomUUID().toString()

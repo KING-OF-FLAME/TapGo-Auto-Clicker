@@ -1,0 +1,41 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+output-metadata.json
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local configuration — NEVER commit
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+play-service-account*.json
+service-account*.json
+google-services.json
+.env
+.env.*
+!.env.example
+secrets.properties
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/screenshots.html
+fastlane/test_output/
+Gemfile.lock
+vendor/bundle/
