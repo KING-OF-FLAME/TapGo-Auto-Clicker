@@ -1,0 +1,557 @@
+package io.github.kingofflame.tapgo.automation.overlay
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import io.github.kingofflame.tapgo.R
+import io.github.kingofflame.tapgo.automation.PickKind
+import io.github.kingofflame.tapgo.automation.ScreenMetrics
+import io.github.kingofflame.tapgo.core.engine.RunOutcome
+import io.github.kingofflame.tapgo.core.engine.RunState
+import io.github.kingofflame.tapgo.core.engine.ScreenSize
+import io.github.kingofflame.tapgo.core.model.Action
+import io.github.kingofflame.tapgo.core.model.NormalizedPoint
+import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.model.newId
+import kotlin.math.abs
+
+/**
+ * Floating controls and draggable targets, drawn as TYPE_ACCESSIBILITY_OVERLAY windows owned by the
+ * accessibility service (no SYSTEM_ALERT_WINDOW permission needed). Contains no ads, ever.
+ *
+ * Targets store normalized positions as the source of truth, so rotation or display-size changes
+ * simply re-project them onto the new screen size.
+ */
+internal class OverlayController(
+    private val context: Context,
+    private val listener: Listener,
+) {
+    interface Listener {
+        fun onPlayPause()
+        fun onStop()
+        fun onClose()
+        fun onSaveQuick(targets: List<QuickTarget>)
+        fun onPickDone(points: List<NormalizedPoint>)
+        fun onPickCancelled()
+        fun onMessage(text: String)
+    }
+
+    enum class Mode { Quick, Run, Pick }
+
+    private class Target(
+        val id: String,
+        val swipe: Boolean,
+        val points: MutableList<NormalizedPoint>,
+        var enabled: Boolean,
+    )
+
+    private class Handle(
+        val target: Target,
+        val pointIndex: Int,
+        val view: TargetMarkerView,
+        val params: WindowManager.LayoutParams,
+    )
+
+    private val wm: WindowManager = context.getSystemService(WindowManager::class.java)
+    private val markerSize = context.dpInt(56)
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
+    private var mode: Mode? = null
+    private val targets = mutableListOf<Target>()
+    private val handles = mutableListOf<Handle>()
+    private var linesView: SwipeLinesView? = null
+    private var linesParams: WindowManager.LayoutParams? = null
+    private var controller: LinearLayout? = null
+    private var controllerParams: WindowManager.LayoutParams? = null
+    private var collapsed = false
+    private var running = false
+    private var paused = false
+    private var statusLine = ""
+
+    val isShowing: Boolean get() = mode != null
+    val currentMode: Mode? get() = mode
+
+    // ---- sessions ------------------------------------------------------------------------------
+
+    fun showQuick(initial: List<QuickTarget>) {
+        dismiss()
+        mode = Mode.Quick
+        initial.ifEmpty { listOf(QuickTarget.TapTarget(point = NormalizedPoint.Center)) }.forEach {
+            targets += when (it) {
+                is QuickTarget.TapTarget -> Target(it.id, false, mutableListOf(it.point), it.enabled)
+                is QuickTarget.SwipeTarget -> Target(it.id, true, mutableListOf(it.start, it.end), it.enabled)
+            }
+        }
+        statusLine = context.getString(R.string.overlay_status_ready)
+        attachAll()
+    }
+
+    fun showRun(workflow: Workflow) {
+        dismiss()
+        mode = Mode.Run
+        workflow.steps.filter { it.enabled }.forEach { step ->
+            when (val a = step.action) {
+                is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true)
+                is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true)
+                is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true)
+                is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true)
+                is Action.Wait, is Action.Loop -> Unit
+            }
+        }
+        statusLine = context.getString(R.string.overlay_status_ready)
+        attachAll()
+    }
+
+    fun showPick(kind: PickKind, points: List<NormalizedPoint>) {
+        dismiss()
+        mode = Mode.Pick
+        val initial = when (kind) {
+            PickKind.Point -> listOf(points.firstOrNull() ?: NormalizedPoint.Center)
+            PickKind.Swipe -> listOf(
+                points.getOrNull(0) ?: NormalizedPoint(0.5f, 0.7f),
+                points.getOrNull(1) ?: NormalizedPoint(0.5f, 0.3f),
+            )
+        }
+        targets += Target(newId(), kind == PickKind.Swipe, initial.toMutableList(), true)
+        statusLine = context.getString(R.string.overlay_status_pick)
+        attachAll()
+    }
+
+    fun currentQuickTargets(): List<QuickTarget> = targets.map {
+        if (it.swipe) {
+            QuickTarget.SwipeTarget(it.id, it.points[0], it.points[1], it.enabled)
+        } else {
+            QuickTarget.TapTarget(it.id, it.points[0], it.enabled)
+        }
+    }
+
+    fun setRunState(state: RunState) {
+        val wasRunning = running
+        running = state is RunState.Active
+        paused = (state as? RunState.Active)?.paused == true
+        statusLine = when (state) {
+            RunState.Idle -> context.getString(R.string.overlay_status_ready)
+            is RunState.Active -> if (state.paused) {
+                context.getString(R.string.overlay_status_paused)
+            } else {
+                context.getString(R.string.overlay_status_running, state.gesturesPerformed)
+            }
+            is RunState.Finished -> when (state.outcome) {
+                RunOutcome.Completed -> context.getString(R.string.overlay_status_done)
+                else -> context.getString(R.string.overlay_status_stopped)
+            }
+        }
+        if (wasRunning != running) updateHandleTouchability()
+        renderController()
+    }
+
+    fun dismiss() {
+        handles.forEach { safeRemove(it.view) }
+        handles.clear()
+        linesView?.let(::safeRemove)
+        linesView = null
+        controller?.let(::safeRemove)
+        controller = null
+        targets.clear()
+        mode = null
+        collapsed = false
+        running = false
+        paused = false
+    }
+
+    fun onConfigurationChanged() {
+        if (mode == null) return
+        val size = screen()
+        handles.forEach { handle ->
+            val p = handle.target.points[handle.pointIndex]
+            handle.params.x = (size.toPixelX(p.x) - markerSize / 2f).toInt()
+            handle.params.y = (size.toPixelY(p.y) - markerSize / 2f).toInt()
+            safeUpdate(handle.view, handle.params)
+        }
+        refreshLines()
+        renderController()
+        controller?.let { view -> controllerParams?.let { clampController(it); safeUpdate(view, it) } }
+    }
+
+    // ---- window plumbing ----------------------------------------------------------------------
+
+    private fun screen(): ScreenSize = ScreenMetrics.current(context)
+
+    private fun baseParams(width: Int, height: Int, touchable: Boolean): WindowManager.LayoutParams {
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        return WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            flags,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+
+    private fun safeAdd(view: View, params: WindowManager.LayoutParams): Boolean = try {
+        wm.addView(view, params)
+        true
+    } catch (e: RuntimeException) {
+        false
+    }
+
+    private fun safeUpdate(view: View, params: WindowManager.LayoutParams) {
+        if (view.isAttachedToWindow) runCatching { wm.updateViewLayout(view, params) }
+    }
+
+    private fun safeRemove(view: View) {
+        if (view.isAttachedToWindow) runCatching { wm.removeViewImmediate(view) }
+    }
+
+    private fun attachAll() {
+        val lines = SwipeLinesView(context).apply { lineColor = context.getColor(R.color.overlay_swipe) }
+        val lp = baseParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false)
+        if (safeAdd(lines, lp)) {
+            linesView = lines
+            linesParams = lp
+        }
+        targets.forEach(::attachHandles)
+        refreshLines()
+        buildController()
+    }
+
+    private fun handleTouchable(): Boolean = when (mode) {
+        Mode.Quick -> !running
+        Mode.Pick -> true
+        Mode.Run, null -> false
+    }
+
+    private fun attachHandles(target: Target) {
+        val size = screen()
+        val number = targets.indexOf(target) + 1
+        target.points.forEachIndexed { index, point ->
+            val label = when {
+                !target.swipe -> number.toString()
+                index == 0 -> number.toString()
+                else -> "$number›"
+            }
+            val accent = context.getColor(if (target.swipe) R.color.overlay_swipe else R.color.overlay_accent)
+            val view = TargetMarkerView(context, label, accent).apply {
+                markerEnabled = target.enabled
+                passive = mode == Mode.Run
+                contentDescription = context.getString(R.string.overlay_target, number)
+            }
+            val params = baseParams(markerSize, markerSize, handleTouchable()).apply {
+                x = (size.toPixelX(point.x) - markerSize / 2f).toInt()
+                y = (size.toPixelY(point.y) - markerSize / 2f).toInt()
+            }
+            val handle = Handle(target, index, view, params)
+            installDrag(handle)
+            if (safeAdd(view, params)) handles += handle
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun installDrag(handle: Handle) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        handle.view.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    startX = handle.params.x
+                    startY = handle.params.y
+                    moved = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) moved = true
+                    if (moved) {
+                        val size = screen()
+                        val half = markerSize / 2
+                        handle.params.x = (startX + dx.toInt()).coerceIn(-half, size.widthPx - 1 - half)
+                        handle.params.y = (startY + dy.toInt()).coerceIn(-half, size.heightPx - 1 - half)
+                        safeUpdate(v, handle.params)
+                        commit(handle, size)
+                        refreshLines()
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        v.performClick()
+                        if (mode == Mode.Quick) toggle(handle.target)
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun commit(handle: Handle, size: ScreenSize) {
+        val half = markerSize / 2f
+        handle.target.points[handle.pointIndex] =
+            size.toNormalized(handle.params.x + half, handle.params.y + half)
+    }
+
+    private fun toggle(target: Target) {
+        target.enabled = !target.enabled
+        handles.filter { it.target === target }.forEach { it.view.markerEnabled = target.enabled }
+        refreshLines()
+    }
+
+    private fun updateHandleTouchability() {
+        val touchable = handleTouchable()
+        handles.forEach { h ->
+            h.params.flags = if (touchable) {
+                h.params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            } else {
+                h.params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+            h.view.passive = !touchable
+            safeUpdate(h.view, h.params)
+        }
+    }
+
+    private fun refreshLines() {
+        val size = screen()
+        linesView?.lines = targets.filter { it.swipe }.map {
+            SwipeLinesView.Line(
+                size.toPixelX(it.points[0].x), size.toPixelY(it.points[0].y),
+                size.toPixelX(it.points[1].x), size.toPixelY(it.points[1].y),
+                it.enabled,
+            )
+        }
+    }
+
+    private fun addTapTarget() {
+        val offset = (targets.size % 6) * 0.04f
+        val target = Target(newId(), false, mutableListOf(NormalizedPoint(0.5f + offset, 0.45f + offset).clamped()), true)
+        targets += target
+        attachHandles(target)
+        renderController()
+    }
+
+    private fun addSwipeTarget() {
+        val offset = (targets.size % 6) * 0.04f
+        val target = Target(
+            newId(), true,
+            mutableListOf(NormalizedPoint(0.5f + offset, 0.7f).clamped(), NormalizedPoint(0.5f + offset, 0.3f).clamped()),
+            true,
+        )
+        targets += target
+        attachHandles(target)
+        refreshLines()
+        renderController()
+    }
+
+    private fun removeLastTarget() {
+        val last = targets.lastOrNull() ?: return
+        handles.filter { it.target === last }.forEach { safeRemove(it.view) }
+        handles.removeAll { it.target === last }
+        targets.remove(last)
+        refreshLines()
+        renderController()
+    }
+
+    // ---- controller -----------------------------------------------------------------------------
+
+    private fun buildController() {
+        val root = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            val pad = context.dpInt(6)
+            setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply {
+                cornerRadius = context.dp(28f)
+                setColor(context.getColor(R.color.overlay_surface))
+            }
+            elevation = context.dp(8f)
+        }
+        val params = baseParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            touchable = true,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = context.dpInt(8)
+            y = (screen().heightPx * 0.18f).toInt()
+        }
+        if (safeAdd(root, params)) {
+            controller = root
+            controllerParams = params
+            renderController()
+        }
+    }
+
+    private fun renderController() {
+        val root = controller ?: return
+        val size = screen()
+        root.orientation = if (size.widthPx > size.heightPx) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        root.removeAllViews()
+        root.addView(dragHandle())
+        if (!collapsed) root.addView(statusView())
+
+        val stop = { iconButton(R.drawable.ic_overlay_stop, R.string.overlay_stop, danger = true) { listener.onStop() } }
+        val playPause = {
+            if (running && !paused) {
+                iconButton(R.drawable.ic_overlay_pause, R.string.overlay_pause) { listener.onPlayPause() }
+            } else {
+                iconButton(R.drawable.ic_overlay_play, R.string.overlay_play, primary = true) { listener.onPlayPause() }
+            }
+        }
+        val collapse = {
+            if (collapsed) {
+                iconButton(R.drawable.ic_overlay_expand, R.string.overlay_expand) { collapsed = false; renderController() }
+            } else {
+                iconButton(R.drawable.ic_overlay_collapse, R.string.overlay_collapse) { collapsed = true; renderController() }
+            }
+        }
+        val close = { iconButton(R.drawable.ic_overlay_close, R.string.overlay_close) { listener.onClose() } }
+
+        when (mode) {
+            Mode.Pick -> {
+                root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_done, primary = true) {
+                    listener.onPickDone(targets.firstOrNull()?.points?.toList().orEmpty())
+                })
+                root.addView(close())
+            }
+            Mode.Quick, Mode.Run -> if (collapsed) {
+                if (running) root.addView(stop())
+                root.addView(collapse())
+            } else {
+                root.addView(playPause())
+                root.addView(stop())
+                if (mode == Mode.Quick && !running) {
+                    root.addView(iconButton(R.drawable.ic_overlay_add_tap, R.string.overlay_add_tap) { addTapTarget() })
+                    root.addView(iconButton(R.drawable.ic_overlay_add_swipe, R.string.overlay_add_swipe) { addSwipeTarget() })
+                    if (targets.isNotEmpty()) {
+                        root.addView(iconButton(R.drawable.ic_overlay_remove, R.string.overlay_remove_last) { removeLastTarget() })
+                        root.addView(iconButton(R.drawable.ic_overlay_save, R.string.overlay_save) {
+                            listener.onSaveQuick(currentQuickTargets())
+                        })
+                    }
+                }
+                root.addView(collapse())
+                root.addView(close())
+            }
+            null -> Unit
+        }
+    }
+
+    private fun statusView(): TextView = TextView(context).apply {
+        text = statusLine
+        setTextColor(context.getColor(R.color.overlay_on_surface))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        maxLines = 2
+        val pad = context.dpInt(4)
+        setPadding(pad, pad, pad, pad)
+        minWidth = context.dpInt(48)
+        maxWidth = context.dpInt(72)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun dragHandle(): View = ImageView(context).apply {
+        setImageResource(R.drawable.ic_overlay_drag)
+        imageTintList = ColorStateList.valueOf(context.getColor(R.color.overlay_on_surface))
+        alpha = 0.7f
+        contentDescription = context.getString(R.string.overlay_drag)
+        val s = context.dpInt(36)
+        layoutParams = LinearLayout.LayoutParams(s, s)
+        scaleType = ImageView.ScaleType.CENTER
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        setOnTouchListener { _, e ->
+            val params = controllerParams ?: return@setOnTouchListener false
+            val view = controller ?: return@setOnTouchListener false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    startX = params.x
+                    startY = params.y
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    // Gravity END: x grows leftwards.
+                    params.x = startX - (e.rawX - downX).toInt()
+                    params.y = startY + (e.rawY - downY).toInt()
+                    clampController(params)
+                    safeUpdate(view, params)
+                }
+            }
+            true
+        }
+    }
+
+    private fun clampController(params: WindowManager.LayoutParams) {
+        val size = screen()
+        val w = controller?.width?.takeIf { it > 0 } ?: context.dpInt(56)
+        val h = controller?.height?.takeIf { it > 0 } ?: context.dpInt(56)
+        params.x = params.x.coerceIn(0, (size.widthPx - w).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (size.heightPx - h).coerceAtLeast(0))
+    }
+
+    private fun iconButton(
+        icon: Int,
+        description: Int,
+        primary: Boolean = false,
+        danger: Boolean = false,
+        onClick: () -> Unit,
+    ): ImageButton = ImageButton(context).apply {
+        setImageResource(icon)
+        imageTintList = ColorStateList.valueOf(context.getColor(R.color.overlay_on_surface))
+        contentDescription = context.getString(description)
+        val s = context.dpInt(48)
+        layoutParams = LinearLayout.LayoutParams(s, s).apply {
+            val m = context.dpInt(2)
+            setMargins(m, m, m, m)
+        }
+        val bg = GradientDrawable().apply {
+            this.shape = GradientDrawable.OVAL
+            setColor(
+                when {
+                    danger -> context.getColor(R.color.overlay_stop)
+                    primary -> context.getColor(R.color.overlay_accent)
+                    else -> android.graphics.Color.TRANSPARENT
+                },
+            )
+        }
+        val mask = GradientDrawable().apply {
+            this.shape = GradientDrawable.OVAL
+            setColor(android.graphics.Color.WHITE)
+        }
+        background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), bg, mask)
+        setOnClickListener { onClick() }
+    }
+}

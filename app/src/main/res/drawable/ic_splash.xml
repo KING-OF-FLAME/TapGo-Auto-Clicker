@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Tap ring -->
+    <path
+        android:pathData="M54,31a23,23 0,1 1,0 46a23,23 0,1 1,0 -46z"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FFFF8A3D"
+        android:fillColor="#00000000" />
+    <!-- Touch point -->
+    <path
+        android:pathData="M54,44a10,10 0,1 1,0 20a10,10 0,1 1,0 -20z"
+        android:fillColor="#FFFF5A36" />
+    <!-- Go sparks -->
+    <path
+        android:pathData="M71,34L75,30M77,43L82,42M64,29L65,24"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFFC857"
+        android:fillColor="#00000000" />
+</vector>

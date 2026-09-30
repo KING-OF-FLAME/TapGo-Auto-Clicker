@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TapGo</string>
+    <string name="app_full_name">TapGo - Auto Clicker</string>
+
+    <!-- Accessibility service (shown by Android in Settings > Accessibility). Must match the in-app disclosure. -->
+    <string name="accessibility_service_label">TapGo gestures</string>
+    <string name="accessibility_service_summary">Performs only the taps, swipes and holds you set up in TapGo.</string>
+    <string name="accessibility_service_description">TapGo uses this service only to perform the tap, swipe, hold and wait steps that you create and start yourself, and to show TapGo\'s floating controls. It does not read screen content, does not collect or share personal data, and never decides on its own what to press. You can turn it off here at any time.</string>
+
+    <!-- Overlay controls -->
+    <string name="overlay_play">Start automation</string>
+    <string name="overlay_pause">Pause automation</string>
+    <string name="overlay_stop">Stop automation</string>
+    <string name="overlay_add_tap">Add tap target</string>
+    <string name="overlay_add_swipe">Add swipe target</string>
+    <string name="overlay_remove_last">Remove last target</string>
+    <string name="overlay_collapse">Collapse controls</string>
+    <string name="overlay_expand">Expand controls</string>
+    <string name="overlay_close">Close TapGo controls</string>
+    <string name="overlay_save">Save as workflow</string>
+    <string name="overlay_done">Use this position</string>
+    <string name="overlay_drag">Drag to move controls</string>
+    <string name="overlay_target">Target %1$d. Drag to move, tap to enable or disable.</string>
+    <string name="overlay_status_ready">Ready</string>
+    <string name="overlay_status_paused">Paused</string>
+    <string name="overlay_status_running">Running\n%1$d</string>
+    <string name="overlay_status_done">Done</string>
+    <string name="overlay_status_stopped">Stopped</string>
+    <string name="overlay_status_pick">Drag, then ✓</string>
+    <string name="overlay_add_target_first">Add at least one enabled target first.</string>
+</resources>

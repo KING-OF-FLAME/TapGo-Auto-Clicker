@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tapgo_background">#FFFBF7F4</color>
+    <color name="tapgo_flame">#FFFF5A36</color>
+    <color name="tapgo_ember">#FFFF8A3D</color>
+    <color name="tapgo_ink">#FF14121A</color>
+    <color name="tapgo_icon_background">#FF14121A</color>
+    <color name="overlay_surface">#E614121A</color>
+    <color name="overlay_on_surface">#FFFFFFFF</color>
+    <color name="overlay_stop">#FFFF4D4F</color>
+    <color name="overlay_accent">#FFFF5A36</color>
+    <color name="overlay_swipe">#FF2EC4B6</color>
+</resources>

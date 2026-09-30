@@ -1,0 +1,237 @@
+package io.github.kingofflame.tapgo.automation
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import io.github.kingofflame.tapgo.MainActivity
+import io.github.kingofflame.tapgo.R
+import io.github.kingofflame.tapgo.TapGoApplication
+import io.github.kingofflame.tapgo.automation.overlay.OverlayController
+import io.github.kingofflame.tapgo.core.engine.RunOutcome
+import io.github.kingofflame.tapgo.core.engine.RunState
+import io.github.kingofflame.tapgo.core.engine.StartResult
+import io.github.kingofflame.tapgo.core.engine.WorkflowEngine
+import io.github.kingofflame.tapgo.core.model.NormalizedPoint
+import io.github.kingofflame.tapgo.core.model.QuickSessionBuilder
+import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Workflow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * TapGo's AccessibilityService.
+ *
+ * Scope (must match the in-app disclosure, privacy policy and Play declaration):
+ * - performs only gestures the user configured and explicitly started;
+ * - shows TapGo's floating controls;
+ * - does not read window content, receives no accessibility events and sends nothing off-device.
+ *
+ * Nothing runs automatically when the service connects; after process death the user starts again.
+ */
+class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayController.Listener {
+
+    private var scope: CoroutineScope? = null
+    private var engine: WorkflowEngine? = null
+    private var overlay: OverlayController? = null
+    private var screenReceiverRegistered = false
+
+    private var currentRequest: SessionRequest? = null
+    private var currentWorkflowId: String? = null
+
+    private val bridge: AutomationBridge
+        get() = (application as TapGoApplication).container.automationBridge
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && stopOnScreenOff()) {
+                engine?.stop(RunOutcome.ScreenTurnedOff)
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        val serviceScope = MainScope()
+        scope = serviceScope
+        val newEngine = WorkflowEngine(AccessibilityGestureDispatcher(this), serviceScope)
+        engine = newEngine
+        overlay = OverlayController(this, this)
+        serviceScope.launch {
+            newEngine.state.collect { state ->
+                bridge.publishRunState(state)
+                overlay?.setRunState(state)
+                if (state is RunState.Finished) {
+                    bridge.emit(BridgeEvent.RunFinished(currentWorkflowId, state.outcome))
+                    if (state.outcome is RunOutcome.Failed) showMessage((state.outcome as RunOutcome.Failed).message)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        screenReceiverRegistered = true
+        bridge.attach(this)
+    }
+
+    // TapGo does not observe the screen: no event types are requested in the service config.
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+
+    override fun onInterrupt() = Unit
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.onConfigurationChanged()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        teardown()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        teardown()
+        super.onDestroy()
+    }
+
+    private fun teardown() {
+        engine?.stop(RunOutcome.ServiceDisconnected)
+        overlay?.dismiss()
+        bridge.publishOverlayVisible(false)
+        bridge.detach(this)
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenOffReceiver) }
+            screenReceiverRegistered = false
+        }
+        scope?.cancel()
+        scope = null
+        engine = null
+        overlay = null
+    }
+
+    // ---- OverlayHost ----------------------------------------------------------------------------
+
+    override fun open(request: SessionRequest): Boolean {
+        val controller = overlay ?: return false
+        val engine = engine ?: return false
+        if (engine.isRunning) engine.stop()
+        engine.clearFinished()
+        currentRequest = request
+        currentWorkflowId = null
+        when (request) {
+            is SessionRequest.Quick -> controller.showQuick(request.targets)
+            is SessionRequest.RunWorkflow -> {
+                currentWorkflowId = request.workflow.id
+                controller.showRun(request.workflow)
+            }
+            is SessionRequest.Pick -> controller.showPick(request.kind, request.points)
+        }
+        controller.setRunState(RunState.Idle)
+        bridge.publishOverlayVisible(controller.isShowing)
+        return controller.isShowing
+    }
+
+    override fun stopAutomation() {
+        engine?.stop(RunOutcome.StoppedByUser)
+    }
+
+    override fun closeOverlay() {
+        overlay?.dismiss()
+        currentRequest = null
+        bridge.publishOverlayVisible(false)
+    }
+
+    override fun showMessage(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    // ---- OverlayController.Listener -----------------------------------------------------------
+
+    override fun onPlayPause() {
+        val engine = engine ?: return
+        if (engine.isRunning) {
+            engine.togglePause()
+            return
+        }
+        val workflow = workflowForCurrentRequest() ?: run {
+            showMessage(getString(R.string.overlay_add_target_first))
+            return
+        }
+        val minutes = options()?.maxRunMinutes ?: 60
+        when (val result = engine.start(workflow, maxRunDurationMs = minutes * 60_000L)) {
+            StartResult.Started, StartResult.AlreadyRunning -> Unit
+            is StartResult.Invalid -> showMessage(result.reasons.firstOrNull() ?: getString(R.string.overlay_add_target_first))
+            StartResult.ScreenUnavailable -> showMessage("The screen size could not be read. Try again.")
+        }
+    }
+
+    override fun onStop() {
+        engine?.stop(RunOutcome.StoppedByUser)
+    }
+
+    override fun onClose() {
+        engine?.stop(RunOutcome.StoppedByUser)
+        if (currentRequest is SessionRequest.Pick) {
+            onPickCancelled()
+            return
+        }
+        closeOverlay()
+    }
+
+    override fun onSaveQuick(targets: List<QuickTarget>) {
+        val request = currentRequest as? SessionRequest.Quick ?: return
+        bridge.emit(BridgeEvent.SaveQuickRequested(targets, request.settings))
+    }
+
+    override fun onPickDone(points: List<NormalizedPoint>) {
+        val request = currentRequest as? SessionRequest.Pick ?: return
+        bridge.publishPickResult(PickResult(request.requestId, points))
+        closeOverlay()
+        returnToApp()
+    }
+
+    override fun onPickCancelled() {
+        closeOverlay()
+        returnToApp()
+    }
+
+    override fun onMessage(text: String) = showMessage(text)
+
+    private fun options(): RunOptions? = when (val r = currentRequest) {
+        is SessionRequest.Quick -> r.options
+        is SessionRequest.RunWorkflow -> r.options
+        else -> null
+    }
+
+    private fun stopOnScreenOff(): Boolean = options()?.stopOnScreenOff ?: true
+
+    private fun workflowForCurrentRequest(): Workflow? = when (val r = currentRequest) {
+        is SessionRequest.RunWorkflow -> r.workflow
+        is SessionRequest.Quick -> {
+            val targets = overlay?.currentQuickTargets().orEmpty()
+            if (targets.none { it.enabled }) null else QuickSessionBuilder.build(QUICK_NAME, targets, r.settings)
+        }
+        else -> null
+    }
+
+    /** Accessibility services may start activities; used only to return after picking a position. */
+    private fun returnToApp() {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        runCatching { startActivity(intent) }
+    }
+
+    private companion object {
+        const val QUICK_NAME = "Quick Auto Click"
+    }
+}

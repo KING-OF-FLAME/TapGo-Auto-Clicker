@@ -1,0 +1,120 @@
+package io.github.kingofflame.tapgo.automation
+
+import io.github.kingofflame.tapgo.core.engine.RunOutcome
+import io.github.kingofflame.tapgo.core.engine.RunState
+import io.github.kingofflame.tapgo.core.model.NormalizedPoint
+import io.github.kingofflame.tapgo.core.model.QuickSettings
+import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Workflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class RunOptions(val maxRunMinutes: Int, val stopOnScreenOff: Boolean)
+
+enum class PickKind { Point, Swipe }
+
+/** What the user asked the floating controls to do. Every session is started explicitly by the user. */
+sealed interface SessionRequest {
+    data class Quick(
+        val settings: QuickSettings,
+        val targets: List<QuickTarget>,
+        val options: RunOptions,
+    ) : SessionRequest
+
+    data class RunWorkflow(val workflow: Workflow, val options: RunOptions) : SessionRequest
+
+    data class Pick(val requestId: String, val kind: PickKind, val points: List<NormalizedPoint>) : SessionRequest
+}
+
+data class PickResult(val requestId: String, val points: List<NormalizedPoint>)
+
+sealed interface BridgeEvent {
+    data class RunFinished(val workflowId: String?, val outcome: RunOutcome) : BridgeEvent
+    data class SaveQuickRequested(val targets: List<QuickTarget>, val settings: QuickSettings) : BridgeEvent
+}
+
+/** Implemented by the accessibility service while it is connected. */
+interface OverlayHost {
+    fun open(request: SessionRequest): Boolean
+    fun stopAutomation()
+    fun closeOverlay()
+    fun showMessage(message: String)
+}
+
+/**
+ * In-process link between the UI and the accessibility service. Holds no automation logic itself.
+ * All calls happen on the main thread.
+ */
+class AutomationBridge {
+    private val _serviceConnected = MutableStateFlow(false)
+    val serviceConnected: StateFlow<Boolean> = _serviceConnected.asStateFlow()
+
+    private val _runState = MutableStateFlow<RunState>(RunState.Idle)
+    val runState: StateFlow<RunState> = _runState.asStateFlow()
+
+    private val _overlayVisible = MutableStateFlow(false)
+    val overlayVisible: StateFlow<Boolean> = _overlayVisible.asStateFlow()
+
+    private val _pickResult = MutableStateFlow<PickResult?>(null)
+    val pickResult: StateFlow<PickResult?> = _pickResult.asStateFlow()
+
+    private val _events = MutableSharedFlow<BridgeEvent>(extraBufferCapacity = 16)
+    val events: SharedFlow<BridgeEvent> = _events.asSharedFlow()
+
+    private var host: OverlayHost? = null
+
+    fun attach(host: OverlayHost) {
+        this.host = host
+        _serviceConnected.value = true
+    }
+
+    fun detach(host: OverlayHost) {
+        if (this.host === host) {
+            this.host = null
+            _serviceConnected.value = false
+            _overlayVisible.value = false
+            if (_runState.value.isActive) _runState.value = RunState.Idle
+        }
+    }
+
+    /** Returns false when the accessibility service is not connected. */
+    fun open(request: SessionRequest): Boolean = host?.open(request) ?: false
+
+    /** Emergency stop: halts automation and removes every floating control. */
+    fun stopEverything() {
+        host?.stopAutomation()
+        host?.closeOverlay()
+    }
+
+    fun showMessage(message: String) {
+        host?.showMessage(message)
+    }
+
+    fun consumePickResult(requestId: String): PickResult? {
+        val result = _pickResult.value?.takeIf { it.requestId == requestId } ?: return null
+        _pickResult.value = null
+        return result
+    }
+
+    // ---- called by the service ---------------------------------------------------------------
+
+    internal fun publishRunState(state: RunState) {
+        _runState.value = state
+    }
+
+    internal fun publishOverlayVisible(visible: Boolean) {
+        _overlayVisible.value = visible
+    }
+
+    internal fun publishPickResult(result: PickResult) {
+        _pickResult.value = result
+    }
+
+    internal fun emit(event: BridgeEvent) {
+        _events.tryEmit(event)
+    }
+}
