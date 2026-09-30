@@ -3,6 +3,8 @@ package io.github.kingofflame.tapgo.automation
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.text.TextUtils
 
@@ -17,6 +19,25 @@ object AccessibilityStatus {
         ) ?: return false
         val splitter = TextUtils.SimpleStringSplitter(':').apply { setString(enabled) }
         return splitter.any { ComponentName.unflattenFromString(it) == expected }
+    }
+
+    /**
+     * True when the app was not installed by Google Play (e.g. an APK file). On Android 13+ such apps
+     * must be allowed "restricted settings" before an accessibility service can be turned on.
+     */
+    fun needsRestrictedSettingsHint(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val installer = runCatching {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        }.getOrNull()
+        return installer != "com.android.vending"
+    }
+
+    /** Opens this app's "App info" page, where ⋮ → "Allow restricted settings" lives. */
+    fun openAppInfo(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
     }
 
     /** Opens Android's Accessibility settings. Only called after the in-app disclosure was accepted. */

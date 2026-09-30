@@ -3,12 +3,13 @@ TapGo is an auto clicker and gesture workflow builder for Android. Set up the ta
 QUICK AUTO CLICK
 • Show floating controls over any screen and drag numbered targets where you want to tap
 • Add more tap targets or a swipe with start and end handles
-• Pick an interval from 50 ms to minutes, and repeat until you stop or for a fixed number of rounds
+• Pick an interval from 50 ms to minutes (change it right from the floating controls), and repeat until you stop or for a fixed number of rounds
 • Tap a target to switch it off without deleting it
 • Save a Quick session as a reusable workflow
 
 VISUAL WORKFLOW BUILDER
-• Build a timeline from tap, swipe, hold and wait steps
+• Build a timeline from tap, swipe, scroll, hold and wait steps
+• Scroll up, down, left or right by the distance you choose
 • Reorder, duplicate, enable or disable any step
 • Place steps directly on the screen or fine-tune positions and timing with sliders
 • Preview the sequence and see how long each round takes before you run it

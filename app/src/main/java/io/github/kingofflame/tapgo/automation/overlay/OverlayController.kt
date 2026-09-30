@@ -50,6 +50,9 @@ internal class OverlayController(
         fun onPickDone(points: List<NormalizedPoint>)
         fun onPickCancelled()
         fun onMessage(text: String)
+
+        /** Quick mode: switch to the next tap interval preset. */
+        fun onCycleInterval()
     }
 
     enum class Mode { Quick, Run, Pick }
@@ -84,6 +87,13 @@ internal class OverlayController(
     private var paused = false
     private var statusLine = ""
 
+    /** Shown on the speed button in Quick mode, e.g. "0.5s". */
+    var intervalLabel: String = ""
+        set(value) {
+            field = value
+            renderController()
+        }
+
     val isShowing: Boolean get() = mode != null
     val currentMode: Mode? get() = mode
 
@@ -111,6 +121,9 @@ internal class OverlayController(
                 is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true)
                 is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true)
                 is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true)
+                is Action.Scroll -> a.path().let { (start, end) ->
+                    targets += Target(step.id, true, mutableListOf(start, end), true)
+                }
                 is Action.Wait, is Action.Loop -> Unit
             }
         }
@@ -448,6 +461,9 @@ internal class OverlayController(
                 root.addView(playPause())
                 root.addView(stop())
                 if (mode == Mode.Quick && !running) {
+                    root.addView(textButton(intervalLabel, context.getString(R.string.overlay_speed, intervalLabel)) {
+                        listener.onCycleInterval()
+                    })
                     root.addView(iconButton(R.drawable.ic_overlay_add_tap, R.string.overlay_add_tap) { addTapTarget() })
                     root.addView(iconButton(R.drawable.ic_overlay_add_swipe, R.string.overlay_add_swipe) { addSwipeTarget() })
                     if (targets.isNotEmpty()) {
@@ -520,6 +536,31 @@ internal class OverlayController(
         val h = controller?.height?.takeIf { it > 0 } ?: context.dpInt(56)
         params.x = params.x.coerceIn(0, (size.widthPx - w).coerceAtLeast(0))
         params.y = params.y.coerceIn(0, (size.heightPx - h).coerceAtLeast(0))
+    }
+
+    private fun textButton(label: String, description: String, onClick: () -> Unit): TextView = TextView(context).apply {
+        text = label
+        contentDescription = description
+        setTextColor(context.getColor(R.color.overlay_on_surface))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        val s = context.dpInt(48)
+        layoutParams = LinearLayout.LayoutParams(s, s).apply {
+            val m = context.dpInt(2)
+            setMargins(m, m, m, m)
+        }
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(context.dpInt(2), context.getColor(R.color.overlay_accent))
+        }
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(android.graphics.Color.WHITE)
+        }
+        background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), bg, mask)
+        isClickable = true
+        setOnClickListener { onClick() }
     }
 
     private fun iconButton(

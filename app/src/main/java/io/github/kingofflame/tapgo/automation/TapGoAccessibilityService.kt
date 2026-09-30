@@ -129,7 +129,10 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         currentRequest = request
         currentWorkflowId = null
         when (request) {
-            is SessionRequest.Quick -> controller.showQuick(request.targets)
+            is SessionRequest.Quick -> {
+                controller.showQuick(request.targets)
+                controller.intervalLabel = intervalLabel(request.settings.intervalMs)
+            }
             is SessionRequest.RunWorkflow -> {
                 currentWorkflowId = request.workflow.id
                 controller.showRun(request.workflow)
@@ -207,6 +210,23 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     override fun onMessage(text: String) = showMessage(text)
 
+    override fun onCycleInterval() {
+        val request = currentRequest as? SessionRequest.Quick ?: return
+        val current = request.settings.intervalMs
+        val next = INTERVAL_PRESETS.firstOrNull { it > current } ?: INTERVAL_PRESETS.first()
+        val settings = request.settings.copy(intervalMs = next)
+        currentRequest = request.copy(settings = settings)
+        overlay?.intervalLabel = intervalLabel(next)
+        val container = (application as TapGoApplication).container
+        container.appScope.launch { container.settingsRepository.setQuickSettings(settings) }
+    }
+
+    private fun intervalLabel(ms: Long): String = when {
+        ms < 1_000 -> "${ms}ms"
+        ms % 1_000 == 0L -> "${ms / 1_000}s"
+        else -> "${ms / 1_000.0}s"
+    }
+
     private fun options(): RunOptions? = when (val r = currentRequest) {
         is SessionRequest.Quick -> r.options
         is SessionRequest.RunWorkflow -> r.options
@@ -233,5 +253,6 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private companion object {
         const val QUICK_NAME = "Quick Auto Click"
+        val INTERVAL_PRESETS = listOf(50L, 100L, 250L, 500L, 1_000L, 2_000L, 5_000L)
     }
 }

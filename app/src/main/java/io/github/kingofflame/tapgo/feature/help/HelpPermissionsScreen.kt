@@ -100,6 +100,7 @@ fun HelpPermissionsScreen(onBack: () -> Unit, onOpenDisclosure: () -> Unit) {
             }
 
             if (settings.disclosureAccepted && !enabled) {
+                RestrictedSettingsCard()
                 SectionHeader("How to turn it on")
                 EnableSteps()
             }
@@ -126,7 +127,7 @@ fun HelpPermissionsScreen(onBack: () -> Unit, onOpenDisclosure: () -> Unit) {
 
             SectionHeader("Troubleshooting")
             Bullet("Service keeps turning off: some phones stop background services to save battery. Allow TapGo to run unrestricted in battery settings.")
-            Bullet("“Restricted setting” message (Android 13+): this appears for apps not installed from an app store. Open App info → ⋮ → Allow restricted settings.")
+            Bullet("“App was denied access” / “Restricted setting” (Android 13+): shown for apps installed from an APK file. Open App info → ⋮ → Allow restricted settings, then turn the service on again. Play Store installs don't need this.")
             Bullet("Taps not landing: make sure a target isn't under the controls, and that the other app isn't blocking injected gestures.")
 
             SectionHeader("Turning it off")

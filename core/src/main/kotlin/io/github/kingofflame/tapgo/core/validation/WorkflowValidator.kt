@@ -137,6 +137,22 @@ object WorkflowValidator {
                 point(action.point.isInBounds)
                 duration(action.durationMs, Limits.MIN_LONG_PRESS_MS..Limits.MAX_LONG_PRESS_MS, "Hold duration")
             }
+            is Action.Scroll -> {
+                point(action.anchor.isInBounds)
+                duration(
+                    action.durationMs,
+                    Limits.MIN_SWIPE_DURATION_MS..Limits.MAX_SWIPE_DURATION_MS,
+                    "Scroll duration",
+                )
+                if (action.distance.isNaN() ||
+                    action.distance !in Limits.MIN_SCROLL_DISTANCE..Limits.MAX_SCROLL_DISTANCE
+                ) {
+                    issues += ValidationIssue(
+                        index, ValidationIssue.Code.DURATION_OUT_OF_RANGE,
+                        "Scroll distance must be between 10% and 90% of the screen.",
+                    )
+                }
+            }
             is Action.Wait -> duration(action.durationMs, Limits.MIN_WAIT_MS..Limits.MAX_WAIT_MS, "Wait")
             is Action.Loop -> {
                 if (action.times !in Limits.MIN_LOOP_TIMES..Limits.MAX_LOOP_TIMES) {

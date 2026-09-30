@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.ToggleOn
+import androidx.compose.material.icons.rounded.ToggleOff
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -53,7 +55,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,7 +70,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -177,6 +177,7 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             onAdd = { action ->
                 if (!vm.add(action)) proMessage = "${ActionText.title(action)} is a Pro step."
             },
+            onEnableAll = vm::enableAll,
             defaultLoop = vm::defaultLoop,
             onRepeat = vm::setRepeat,
             onCycleDelay = vm::setCycleDelay,
@@ -235,6 +236,7 @@ private fun EditorContent(
     onDuplicate: (Int) -> Unit,
     onDelete: (Int) -> Unit,
     onAdd: (Action) -> Unit,
+    onEnableAll: () -> Unit,
     defaultLoop: () -> Action.Loop,
     onRepeat: (Repeat) -> Unit,
     onCycleDelay: (Long) -> Unit,
@@ -274,6 +276,21 @@ private fun EditorContent(
             }
         }
         item { SectionHeader("Timeline · ${steps.size} steps") }
+        val offCount = steps.count { !it.enabled }
+        if (offCount > 0) {
+            item {
+                TapGoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "$offCount step(s) are turned off and will be skipped.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onEnableAll) { Text("Turn all on") }
+                    }
+                }
+            }
+        }
         itemsIndexed(steps, key = { _, s -> s.id }) { index, step ->
             StepCard(
                 index = index,
@@ -296,6 +313,7 @@ private fun EditorContent(
                 val options: List<Pair<Action, Boolean>> = listOf(
                     Action.Tap(center) to false,
                     Action.Swipe(NormalizedPoint(0.5f, 0.7f), NormalizedPoint(0.5f, 0.3f)) to false,
+                    Action.Scroll() to false,
                     Action.LongPress(center) to false,
                     Action.Wait(1_000) to false,
                     Action.DoubleTap(center) to true,
@@ -366,17 +384,29 @@ private fun StepCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = step.enabled,
-                onCheckedChange = { onToggle() },
-                modifier = Modifier.semantics {
-                    contentDescription = "Step ${index + 1} enabled"
-                    stateDescription = if (step.enabled) "Enabled" else "Disabled"
-                },
-            )
+            if (!step.enabled) {
+                Surface(
+                    onClick = onToggle,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.semantics { contentDescription = "Step ${index + 1} is off. Tap to turn on" },
+                ) {
+                    Text(
+                        "OFF",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                    )
+                }
+            }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Step ${index + 1} options") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (step.enabled) "Turn off (skip this step)" else "Turn on") },
+                        leadingIcon = { Icon(if (step.enabled) Icons.Rounded.ToggleOff else Icons.Rounded.ToggleOn, null) },
+                        onClick = { menu = false; onToggle() },
+                    )
                     DropdownMenuItem(
                         text = { Text("Move up") }, enabled = index > 0,
                         leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },

@@ -211,6 +211,7 @@ private fun EnablePage(onOpenSettings: () -> Unit, onDone: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         EnableSteps()
+        io.github.kingofflame.tapgo.feature.help.RestrictedSettingsCard()
         Text(
             "Come back to TapGo when you're done and tap Finish. You can also do this later from Help & permissions.",
             style = MaterialTheme.typography.bodySmall,

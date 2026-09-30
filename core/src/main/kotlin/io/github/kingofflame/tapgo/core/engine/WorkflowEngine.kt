@@ -247,6 +247,13 @@ object GestureMapper {
             size.toPixelX(action.end.x), size.toPixelY(action.end.y),
             action.durationMs,
         )
+        is Action.Scroll -> action.path().let { (start, end) ->
+            PixelGesture.Stroke(
+                size.toPixelX(start.x), size.toPixelY(start.y),
+                size.toPixelX(end.x), size.toPixelY(end.y),
+                action.durationMs,
+            )
+        }
         is Action.Wait, is Action.Loop -> null
     }
 }

@@ -23,6 +23,9 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,11 +37,13 @@ import androidx.compose.ui.semantics.stateDescription
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
+import io.github.kingofflame.tapgo.core.model.ScrollDirection
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.ui.ActionText
 import io.github.kingofflame.tapgo.ui.theme.Spacing
 import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @Composable
@@ -88,6 +93,41 @@ fun StepEditorSheet(
                     PointEditor("End", a.end) { onChange(a.copy(end = it)) }
                     PlaceButton(onPlaceOnScreen)
                     LabeledSlider("Swipe speed (duration)", a.durationMs, Limits.MIN_SWIPE_DURATION_MS..Limits.MAX_SWIPE_DURATION_MS) {
+                        onChange(a.copy(durationMs = it))
+                    }
+                }
+                is Action.Scroll -> {
+                    Text("Direction", style = MaterialTheme.typography.titleSmall)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        val options = ScrollDirection.entries
+                        options.forEachIndexed { i, d ->
+                            SegmentedButton(
+                                selected = a.direction == d,
+                                onClick = { onChange(a.copy(direction = d)) },
+                                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                            ) { Text(d.name) }
+                        }
+                    }
+                    Text(
+                        "“Down” shows content further down the page, like swiping your finger up.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column {
+                        Text(
+                            "Distance · ${(a.distance * 100).roundToInt()}% of the screen",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Slider(
+                            value = a.distance,
+                            onValueChange = { onChange(a.copy(distance = (it * 20).roundToInt() / 20f)) },
+                            valueRange = Limits.MIN_SCROLL_DISTANCE..Limits.MAX_SCROLL_DISTANCE,
+                            modifier = Modifier.semantics { contentDescription = "Scroll distance" },
+                        )
+                    }
+                    PointEditor("Scroll area centre", a.anchor) { onChange(a.copy(anchor = it)) }
+                    PlaceButton(onPlaceOnScreen)
+                    LabeledSlider("Scroll speed (duration)", a.durationMs, Limits.MIN_SWIPE_DURATION_MS..Limits.MAX_SWIPE_DURATION_MS) {
                         onChange(a.copy(durationMs = it))
                     }
                 }

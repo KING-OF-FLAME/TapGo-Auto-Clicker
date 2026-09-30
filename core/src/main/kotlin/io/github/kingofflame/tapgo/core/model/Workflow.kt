@@ -55,6 +55,31 @@ sealed interface Action {
         val durationMs: Long = Limits.DEFAULT_LONG_PRESS_MS,
     ) : Action
 
+    /**
+     * Scrolls the content in [direction] by moving a finger across [distance] (fraction of the screen
+     * along that axis), centred on [anchor]. "Down" reveals content further down (finger moves up).
+     */
+    @Serializable
+    @SerialName("scroll")
+    data class Scroll(
+        val direction: ScrollDirection = ScrollDirection.Down,
+        val distance: Float = Limits.DEFAULT_SCROLL_DISTANCE,
+        val durationMs: Long = Limits.DEFAULT_SCROLL_DURATION_MS,
+        val anchor: NormalizedPoint = NormalizedPoint.Center,
+    ) : Action {
+        /** Start and end of the finger path, clamped to the screen. */
+        fun path(): Pair<NormalizedPoint, NormalizedPoint> {
+            val half = distance / 2f
+            val (sx, sy, ex, ey) = when (direction) {
+                ScrollDirection.Down -> listOf(anchor.x, anchor.y + half, anchor.x, anchor.y - half)
+                ScrollDirection.Up -> listOf(anchor.x, anchor.y - half, anchor.x, anchor.y + half)
+                ScrollDirection.Right -> listOf(anchor.x + half, anchor.y, anchor.x - half, anchor.y)
+                ScrollDirection.Left -> listOf(anchor.x - half, anchor.y, anchor.x + half, anchor.y)
+            }
+            return NormalizedPoint(sx, sy).clamped() to NormalizedPoint(ex, ey).clamped()
+        }
+    }
+
     @Serializable
     @SerialName("wait")
     data class Wait(val durationMs: Long) : Action
@@ -68,7 +93,15 @@ sealed interface Action {
     data class Loop(val times: Int, val span: Int) : Action
 
     val isGesture: Boolean
-        get() = this is Tap || this is DoubleTap || this is Swipe || this is LongPress
+        get() = this is Tap || this is DoubleTap || this is Swipe || this is LongPress || this is Scroll
+}
+
+@Serializable
+enum class ScrollDirection {
+    @SerialName("down") Down,
+    @SerialName("up") Up,
+    @SerialName("left") Left,
+    @SerialName("right") Right,
 }
 
 @Serializable

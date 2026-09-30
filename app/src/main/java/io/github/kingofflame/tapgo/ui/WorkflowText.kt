@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.LooksTwo
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -12,6 +13,7 @@ import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.Repeat
+import io.github.kingofflame.tapgo.core.model.ScrollDirection
 import io.github.kingofflame.tapgo.core.model.Workflow
 import kotlin.math.roundToInt
 
@@ -20,6 +22,7 @@ object ActionText {
         is Action.Tap -> "Tap"
         is Action.DoubleTap -> "Double tap"
         is Action.Swipe -> "Swipe"
+        is Action.Scroll -> "Scroll"
         is Action.LongPress -> "Hold"
         is Action.Wait -> "Wait"
         is Action.Loop -> "Loop section"
@@ -29,6 +32,7 @@ object ActionText {
         is Action.Tap -> Icons.Rounded.TouchApp
         is Action.DoubleTap -> Icons.Rounded.LooksTwo
         is Action.Swipe -> Icons.Rounded.Swipe
+        is Action.Scroll -> Icons.Rounded.SwapVert
         is Action.LongPress -> Icons.Rounded.PanTool
         is Action.Wait -> Icons.Rounded.HourglassTop
         is Action.Loop -> Icons.Rounded.Repeat
@@ -39,8 +43,16 @@ object ActionText {
         is Action.DoubleTap -> "${point(action.point)} · gap ${ms(action.gapMs)}"
         is Action.Swipe -> "${point(action.start)} → ${point(action.end)} · ${ms(action.durationMs)}"
         is Action.LongPress -> "${point(action.point)} · hold ${ms(action.durationMs)}"
+        is Action.Scroll -> "${direction(action.direction)} · ${(action.distance * 100).roundToInt()}% of screen · ${ms(action.durationMs)}"
         is Action.Wait -> ms(action.durationMs)
         is Action.Loop -> "Repeat the ${plural(action.span, "step")} above × ${action.times}"
+    }
+
+    fun direction(d: ScrollDirection): String = when (d) {
+        ScrollDirection.Down -> "Scroll down"
+        ScrollDirection.Up -> "Scroll up"
+        ScrollDirection.Left -> "Scroll left"
+        ScrollDirection.Right -> "Scroll right"
     }
 
     fun point(p: NormalizedPoint): String = "${(p.x * 100).roundToInt()}%, ${(p.y * 100).roundToInt()}%"

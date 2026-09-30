@@ -1,5 +1,6 @@
 package io.github.kingofflame.tapgo.automation
 
+import androidx.annotation.VisibleForTesting
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
@@ -66,6 +67,10 @@ class AutomationBridge {
     val events: SharedFlow<BridgeEvent> = _events.asSharedFlow()
 
     private var host: OverlayHost? = null
+
+    /** Instrumented end-to-end tests use this to press Play without UI automation of overlay windows. */
+    @VisibleForTesting
+    internal val hostForTest: OverlayHost? get() = host
 
     fun attach(host: OverlayHost) {
         this.host = host

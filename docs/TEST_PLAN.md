@@ -10,7 +10,7 @@
 | Metadata | `python3 scripts/check-store-metadata.py` | Listing lengths, forbidden claims |
 | Secret scan | `scripts/check-no-secrets.sh` | Keystores, credentials, production ad IDs |
 
-Instrumented (device/emulator, run manually): `./gradlew :app:connectedDebugAndroidTest` — disclosure rendering and Accept/Decline callbacks.
+Instrumented (emulator job in CI, or locally with `./gradlew :app:connectedDebugAndroidTest`): disclosure rendering and Accept/Decline callbacks, plus `GestureEndToEndTest`, which enables the real accessibility service and verifies that taps land on a target button, a Scroll step scrolls a list, and Stop halts an endless run.
 
 ## Manual — physical device required
 Accessibility gesture injection, overlays, billing and ads cannot be verified in CI. Run on at least one Pixel (stock) and one OEM device (Samsung/Xiaomi) per `DEVICE_TEST_MATRIX.md`.

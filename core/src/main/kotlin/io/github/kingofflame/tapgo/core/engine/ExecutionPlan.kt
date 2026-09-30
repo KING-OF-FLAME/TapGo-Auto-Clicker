@@ -68,6 +68,7 @@ object ExecutionPlan {
                     is Action.LongPress -> a.durationMs + minGapMs
                     is Action.DoubleTap -> a.durationMs * 2 + a.gapMs + minGapMs
                     is Action.Swipe -> a.durationMs + minGapMs
+                    is Action.Scroll -> a.durationMs + minGapMs
                     is Action.Loop -> 0L
                 }
                 is Node.Section -> {

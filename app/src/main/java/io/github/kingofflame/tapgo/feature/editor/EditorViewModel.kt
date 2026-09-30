@@ -101,6 +101,7 @@ class EditorViewModel(
     fun moveDown(index: Int) = edit { it.copy(steps = WorkflowEditing.moveDown(it.steps, index)) }
     fun duplicate(index: Int) = edit { it.copy(steps = WorkflowEditing.duplicate(it.steps, index)) }
     fun delete(index: Int) = edit { it.copy(steps = WorkflowEditing.remove(it.steps, index)) }
+    fun enableAll() = edit { wf -> wf.copy(steps = wf.steps.map { it.copy(enabled = true) }) }
     fun toggle(index: Int) = edit { it.copy(steps = WorkflowEditing.toggle(it.steps, index)) }
     fun update(index: Int, action: Action) = edit { it.copy(steps = WorkflowEditing.replace(it.steps, index, action)) }
 
@@ -139,6 +140,7 @@ class EditorViewModel(
             is Action.DoubleTap -> PickKind.Point to listOf(a.point)
             is Action.LongPress -> PickKind.Point to listOf(a.point)
             is Action.Swipe -> PickKind.Swipe to listOf(a.start, a.end)
+            is Action.Scroll -> PickKind.Point to listOf(a.anchor)
             else -> return null
         }
         val id = step.id
@@ -157,6 +159,7 @@ class EditorViewModel(
             is Action.DoubleTap -> a.copy(point = points[0].clamped())
             is Action.LongPress -> a.copy(point = points[0].clamped())
             is Action.Swipe -> if (points.size >= 2) a.copy(start = points[0].clamped(), end = points[1].clamped()) else a
+            is Action.Scroll -> a.copy(anchor = points[0].clamped())
             else -> a
         }
         update(index, updated)

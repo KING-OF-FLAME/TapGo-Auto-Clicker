@@ -25,6 +25,11 @@ object Limits {
     const val MIN_LONG_PRESS_MS = 300L
     const val MAX_LONG_PRESS_MS = 10_000L
 
+    const val DEFAULT_SCROLL_DISTANCE = 0.5f
+    const val MIN_SCROLL_DISTANCE = 0.1f
+    const val MAX_SCROLL_DISTANCE = 0.9f
+    const val DEFAULT_SCROLL_DURATION_MS = 350L
+
     const val MIN_WAIT_MS = 0L
     const val MAX_WAIT_MS = 3_600_000L
 
