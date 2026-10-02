@@ -63,6 +63,36 @@ PY
   adb logcat -c 2>/dev/null || true
 }
 
+press() { # $1 method, $2 x, $3 y
+  case "$1" in
+    tap) adb shell input tap "$2" "$3" ;;
+    hold) adb shell input swipe "$2" "$3" "$2" "$3" 180 ;;
+    motion) adb shell input motionevent DOWN "$2" "$3"; sleep 0.15; adb shell input motionevent UP "$2" "$3" ;;
+  esac
+}
+
+# tapv <step-id> <label> <expect-label-or-settings>: presses until the expected screen appears,
+# trying several input methods, and remembers the one that worked for the recording.
+tapv() {
+  local id="$1" label="$2" expect="$3" xy m
+  if [ "$MODE" = play ]; then
+    xy="$(grep -P "^$id\t" "$CACHE" | cut -f2)"; m="$(grep -P "^$id\t" "$CACHE" | cut -f3)"
+    [ -z "$xy" ] && return 1
+    press "${m:-tap}" $xy; return 0
+  fi
+  for _ in 1 2 3 4 5; do dump; xy="$(find_xy "$label")"; [ -n "$xy" ] && break; sleep 1; done
+  [ -z "$xy" ] && { echo "not found $id: $label"; visible; return 1; }
+  for m in tap hold motion; do
+    press "$m" $xy; sleep 4; dump
+    if { [ "$expect" = settings ] && grep -q 'com.android.settings' "$WORK/ui.xml"; } || \
+       { [ "$expect" != settings ] && [ -n "$(find_xy "$expect")" ]; }; then
+      printf '%s\t%s\t%s\n' "$id" "$xy" "$m" >> "$CACHE"; echo "worked $id: $label via $m @ $xy"; return 0
+    fi
+    echo "no effect $id via $m"
+  done
+  echo "all methods failed for $id"; visible; return 1
+}
+
 # tap <step-id> <label> [attempts]: learn finds and caches the position; play reuses it instantly.
 tap() {
   local id="$1" label="$2" tries="${3:-8}" xy
@@ -103,7 +133,7 @@ flow() {
     pause 2.5
   done
   tap agree "I agree, continue"; pause 3
-  tap opensettings "Open Accessibility settings"; pause 3
+  tapv opensettings "Open Accessibility settings" settings; pause 3
   if [ "$MODE" = learn ]; then
     dump
     if ! grep -q 'com.android.settings' "$WORK/ui.xml"; then
@@ -133,12 +163,11 @@ flow() {
   pause 3
   tap finish "Finish" 3 || true
   pause 3
-  tap quick "Quick Auto Click" 6; pause 3
-  tap show "Show floating controls" 4 || { tap quick2 "Quick Auto Click" 3; pause 3; tap show2 "Show floating controls" 4; }
-  pause 3
+  tapv quick "Quick Auto Click" "Show floating controls"; pause 3
+  tapv show "Show floating controls" "Start automation"; pause 3
   adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
   pause 3
-  tap play "Start automation" 6; pause 7
+  tapv play "Start automation" "Pause"  || true; pause 7
   tap stop "Stop automation" 4 || true
   pause 3
 }
