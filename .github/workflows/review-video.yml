@@ -68,7 +68,7 @@ jobs:
 
       - name: Encode HD MP4 (constant 30 fps, H.264)
         run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
           ffmpeg -hide_banner -loglevel error -y -i review.mp4 \
             -vf "fps=30,scale=720:-2:flags=lanczos" \
             -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \

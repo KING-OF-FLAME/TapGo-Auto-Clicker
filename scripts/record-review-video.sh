@@ -54,8 +54,10 @@ for n in root.iter("node"):
     for v in (n.get("text"), n.get("content-desc")):
         if v and v not in seen:
             seen.append(v)
-print("   on screen:", " | ".join(seen)[:700])
+print("   on screen:", " | ".join(seen)[:2500])
 PY
+  echo "   focus: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
+  echo "   resumed: $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity')"
 }
 
 # tap <step-id> <label> [attempts]: learn finds and caches the position; play reuses it instantly.
@@ -144,6 +146,7 @@ echo "screen ${W}x${H}"
 
 adb install -r -g "$APK" >/dev/null
 adb shell settings put system show_touches 1
+adb shell settings put global hide_error_dialogs 1 || true
 
 echo "== rehearsal =="
 reset_app
