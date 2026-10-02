@@ -19,8 +19,7 @@ object Routes {
 }
 
 object AppLinks {
-    /** Hosted from /site via GitHub Pages. Update if you host the site elsewhere. */
-    const val PRIVACY_POLICY_URL = "https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html"
-    const val WEBSITE_URL = "https://king-of-flame.github.io/TapGo-Auto-Clicker/"
+    /** Public gist (the repo is private, so GitHub Pages is not available). */
+    const val PRIVACY_POLICY_URL = "https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239"
     const val SUPPORT_EMAIL = "support@example.com" // TODO(owner): replace with your real support address before release.
 }

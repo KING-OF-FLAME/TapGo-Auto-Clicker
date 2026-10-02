@@ -28,7 +28,7 @@ You now have 3 values:
 | Native ID | `ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW` | Native ad card on Home |
 
 ## 4. Consent message (required for EU/UK users)
-AdMob → **Privacy & messaging** → **European regulations** → Create message → select TapGo → add your privacy policy URL `https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html` → Publish. (Optional: **US state regulations** message too.) The app already shows it automatically when needed.
+AdMob → **Privacy & messaging** → **European regulations** → Create message → select TapGo → add your privacy policy URL `https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239` → Publish. (Optional: **US state regulations** message too.) The app already shows it automatically when needed.
 
 ## 5. Where the IDs go
 Edit `app/admob.properties` (tracked; AdMob IDs are not secrets — they are visible inside every APK). `keystore.properties` or `TAPGO_ADMOB_*` environment variables/GitHub secrets override it if you prefer not to commit them. Keys: `admobAppId`, `admobBannerId`, `admobNativeId`.
