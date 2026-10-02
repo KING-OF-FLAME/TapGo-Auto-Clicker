@@ -158,9 +158,19 @@ flow() {
   # TapGo in use: the app's end-to-end test opens TapGo's floating controls over a demo screen,
   # presses Play and the accessibility service performs real taps; then a run is stopped with Stop.
   if [ "$MODE" = play ] && [ -n "$TEST_APK" ]; then
-    adb shell am instrument -w \
+    # screenrecord stops at 3 minutes, so the in-use part gets its own segment.
+    adb shell pkill -SIGINT screenrecord || true
+    wait "$REC" 2>/dev/null || true
+    sleep 2
+    adb shell rm -f /sdcard/review2.mp4
+    # Give the accessibility service time to rebind after the last UI dump.
+    sleep 6
+    adb shell "screenrecord --bit-rate 12000000 --time-limit 175 /sdcard/review2.mp4" &
+    REC=$!
+    sleep 2
+    adb shell am instrument -w -r \
       -e class io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#tapsLandOnTheTarget,io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#stopHaltsAnEndlessRun \
-      "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tail -5
+      "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | grep -E 'INSTRUMENTATION_STATUS: (test|stack)=|INSTRUMENTATION_STATUS_CODE|OK \(|FAILURES|Tests run|Error|Exception' | head -40
   fi
   pause 3
 }
@@ -196,4 +206,5 @@ adb shell pkill -SIGINT screenrecord || true
 wait "$REC" 2>/dev/null || true
 sleep 3
 adb pull /sdcard/review.mp4 "$OUT"
-ls -l "$OUT"
+adb pull /sdcard/review2.mp4 "${OUT%.mp4}-2.mp4" 2>/dev/null || true
+ls -l "${OUT%.mp4}"*

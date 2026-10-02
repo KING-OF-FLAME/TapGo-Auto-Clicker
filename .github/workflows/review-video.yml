@@ -69,12 +69,19 @@ jobs:
       - name: Encode HD MP4 (constant 30 fps, H.264)
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+          if [ -f review-2.mp4 ]; then
+            ffmpeg -hide_banner -loglevel error -y -i review.mp4 -i review-2.mp4 \
+              -filter_complex "[0:v]fps=30,scale=720:-2:flags=lanczos,setsar=1[a];[1:v]fps=30,scale=720:-2:flags=lanczos,setsar=1[b];[a][b]concat=n=2:v=1:a=0[v]" \
+              -map "[v]" -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+              TapGo-accessibility-review.mp4
+          else
           ffmpeg -hide_banner -loglevel error -y -i review.mp4 \
             -vf "fps=30,scale=720:-2:flags=lanczos" \
             -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
             TapGo-accessibility-review.mp4
+          fi
           ffprobe -v error -show_entries format=duration:stream=width,height -of default=nw=1 TapGo-accessibility-review.mp4
-          ls -l review.mp4 TapGo-accessibility-review.mp4
+          ls -l review*.mp4 TapGo-accessibility-review.mp4
 
       - name: Publish video
         env:
