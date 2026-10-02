@@ -71,26 +71,29 @@ press() { # $1 method, $2 x, $3 y
   esac
 }
 
-# tapv <step-id> <label> <expect-label-or-settings>: presses until the expected screen appears,
-# trying several input methods, and remembers the one that worked for the recording.
+# tapv <step-id> <label> <expect>: presses <label> until <expect> is on screen ("settings" = Android
+# Settings is in front). Each attempt re-reads the screen and cycles input methods; this also runs
+# during the recording, because a busy emulator can drop a touch.
 tapv() {
-  local id="$1" label="$2" expect="$3" xy m
-  if [ "$MODE" = play ]; then
-    xy="$(grep -P "^$id\t" "$CACHE" | cut -f2)"; m="$(grep -P "^$id\t" "$CACHE" | cut -f3)"
-    [ -z "$xy" ] && return 1
-    press "${m:-tap}" $xy; return 0
-  fi
-  for _ in 1 2 3 4 5; do dump; xy="$(find_xy "$label")"; [ -n "$xy" ] && break; sleep 1; done
-  [ -z "$xy" ] && { echo "not found $id: $label"; visible; return 1; }
-  for m in tap hold motion; do
-    press "$m" $xy; sleep 4; dump
-    if { [ "$expect" = settings ] && grep -q 'com.android.settings' "$WORK/ui.xml"; } || \
-       { [ "$expect" != settings ] && [ -n "$(find_xy "$expect")" ]; }; then
-      printf '%s\t%s\t%s\n' "$id" "$xy" "$m" >> "$CACHE"; echo "worked $id: $label via $m @ $xy"; return 0
+  local id="$1" label="$2" expect="$3" xy m i
+  local methods=(tap tap hold motion tap)
+  for i in 0 1 2 3 4; do
+    dump; xy="$(find_xy "$label")"
+    if [ -z "$xy" ]; then
+      # The press may already have worked and the screen moved on.
+      if on_screen "$expect"; then echo "ok $id (already moved on)"; return 0; fi
+      sleep 1; continue
     fi
-    echo "no effect $id via $m"
+    m="${methods[$i]}"; press "$m" $xy
+    sleep 3; dump
+    if on_screen "$expect"; then echo "ok $id: $label via $m @ $xy"; return 0; fi
+    echo "retry $id ($m had no effect)"
   done
-  echo "all methods failed for $id"; visible; return 1
+  echo "FAILED $id: $label"; visible; return 1
+}
+
+on_screen() {
+  if [ "$1" = settings ]; then grep -q 'package="com.android.settings"' "$WORK/ui.xml"; else [ -n "$(find_xy "$1")" ]; fi
 }
 
 # tap <step-id> <label> [attempts]: learn finds and caches the position; play reuses it instantly.
@@ -124,51 +127,38 @@ reset_app() {
 
 flow() {
   adb shell am start -n "$PKG/io.github.kingofflame.tapgo.MainActivity" >/dev/null 2>&1
-  pause 3
-  tap welcome "Get started"; pause 2.5
-  tap how "Continue"; pause 3
+  pause 4
+  tapv welcome "Get started" "Continue"; pause 2
+  tapv how "Continue" "I agree, continue"; pause 2
   # Prominent disclosure: scroll slowly so every section is readable.
   for _ in 1 2 3 4; do
     adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*40/100)) 900
     pause 2.5
   done
-  tap agree "I agree, continue"; pause 3
-  tapv opensettings "Open Accessibility settings" settings; pause 3
-  if [ "$MODE" = learn ]; then
-    dump
-    if ! grep -q 'com.android.settings' "$WORK/ui.xml"; then
-      echo "Accessibility settings did not open from the button; opening it directly"
-      adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
-      echo "settings-direct" >> "$WORK/flags"
-      sleep 3
-    fi
-  elif grep -q settings-direct "$WORK/flags" 2>/dev/null; then
-    adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
-    pause 2
-  fi
-  tap service "TapGo gestures" 3 || {
-    adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 600; pause 1.5
-    tap service2 "TapGo gestures" 3 || true
-  }
+  tapv agree "I agree, continue" "Open Accessibility settings"; pause 2
+  tapv opensettings "Open Accessibility settings" settings || adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
   pause 2.5
-  tap toggle "Use TapGo gestures" 3 || true
+  tapv service "TapGo gestures" "Use TapGo gestures" || {
+    adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 600; sleep 2
+    tapv service2 "TapGo gestures" "Use TapGo gestures"
+  }
   pause 2
-  tap allow "Allow" 3 || tap ok "OK" 2 || true
-  pause 2
+  tapv toggle "Use TapGo gestures" "Allow"; pause 2
+  tap allow "Allow" 3 || true
+  pause 2.5
   # Make sure the service is on even if Settings' layout differs on this emulator image.
   adb shell settings put secure enabled_accessibility_services "$SVC"
   adb shell settings put secure accessibility_enabled 1
-  pause 1.5
   adb shell am start -n "$PKG/io.github.kingofflame.tapgo.MainActivity" >/dev/null 2>&1
   pause 3
-  tap finish "Finish" 3 || true
-  pause 3
-  tapv quick "Quick Auto Click" "Show floating controls"; pause 3
-  tapv show "Show floating controls" "Start automation"; pause 3
+  tapv finish "Finish" "Quick Auto Click" || true
+  pause 2.5
+  tapv quick "Quick Auto Click" "Show floating controls"; pause 2.5
+  tapv show "Show floating controls" "Start automation"; pause 2
   adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
   pause 3
-  tapv play "Start automation" "Pause"  || true; pause 7
-  tap stop "Stop automation" 4 || true
+  tapv play "Start automation" "Pause"; pause 8
+  tapv stop "Stop automation" "Start automation" || true
   pause 3
 }
 
@@ -179,6 +169,9 @@ echo "screen ${W}x${H}"
 adb install -r -g "$APK" >/dev/null
 adb shell settings put system show_touches 1
 adb shell settings put global hide_error_dialogs 1 || true
+# No network: ads don't load, so the slow software-rendered emulator stays responsive.
+adb shell svc wifi disable || true
+adb shell svc data disable || true
 
 echo "== rehearsal =="
 reset_app
