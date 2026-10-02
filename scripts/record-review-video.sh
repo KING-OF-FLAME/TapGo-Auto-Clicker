@@ -31,6 +31,22 @@ if best:
 PY
 }
 
+visible() { # prints the texts on screen (debug when a step is not found)
+  python3 - "$WORK/ui.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as e:
+    print("   (no ui dump:", e, ")"); sys.exit(0)
+seen = []
+for n in root.iter("node"):
+    for v in (n.get("text"), n.get("content-desc")):
+        if v and v not in seen:
+            seen.append(v)
+print("   on screen:", " | ".join(seen)[:600])
+PY
+}
+
 tap_text() { # $1 text, $2 attempts (default 8)
   local tries="${2:-8}" xy
   for _ in $(seq "$tries"); do
@@ -38,7 +54,7 @@ tap_text() { # $1 text, $2 attempts (default 8)
     if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped: $1"; sleep 1.5; return 0; fi
     sleep 1
   done
-  echo "not found: $1"; return 1
+  echo "not found: $1"; visible; return 1
 }
 
 W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
@@ -80,11 +96,10 @@ sleep 2
 adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
 sleep 3
-adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 3
-tap_text "Finish" 4 || true
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell am start -n "$PKG/io.github.kingofflame.tapgo.MainActivity" >/dev/null 2>&1
+sleep 4
+tap_text "Finish" 3 || true
 sleep 2
 tap_text "Quick Auto Click" 6
 sleep 2
