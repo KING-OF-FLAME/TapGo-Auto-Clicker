@@ -155,23 +155,6 @@ flow() {
   tapv finish "Finish" "Quick Auto Click" || true
   pause 2.5
   pause 3
-  # TapGo in use: the app's end-to-end test opens TapGo's floating controls over a demo screen,
-  # presses Play and the accessibility service performs real taps; then a run is stopped with Stop.
-  if [ "$MODE" = play ] && [ -n "$TEST_APK" ]; then
-    # screenrecord stops at 3 minutes, so the in-use part gets its own segment.
-    adb shell pkill -SIGINT screenrecord || true
-    wait "$REC" 2>/dev/null || true
-    sleep 2
-    adb shell rm -f /sdcard/review2.mp4
-    # Give the accessibility service time to rebind after the last UI dump.
-    sleep 6
-    adb shell "screenrecord --bit-rate 12000000 --time-limit 175 /sdcard/review2.mp4" &
-    REC=$!
-    sleep 2
-    adb shell am instrument -w -r \
-      -e class io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#tapsLandOnTheTarget,io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#stopHaltsAnEndlessRun \
-      "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | grep -E 'INSTRUMENTATION_STATUS: (test|stack)=|INSTRUMENTATION_STATUS_CODE|OK \(|FAILURES|Tests run|Error|Exception' | head -40
-  fi
   pause 3
 }
 
@@ -186,6 +169,25 @@ adb shell settings put global hide_error_dialogs 1 || true
 # No network: ads don't load, so the slow software-rendered emulator stays responsive.
 adb shell svc wifi disable || true
 adb shell svc data disable || true
+
+# TapGo in use, recorded first on the clean emulator: the app's end-to-end test opens TapGo's
+# floating controls over a demo screen, presses Play so the accessibility service performs real
+# taps, then stops a run with Stop. This must run before any `uiautomator dump`, which suspends
+# other accessibility services for the rest of the session. The segment goes at the end of the video.
+if [ -n "$TEST_APK" ]; then
+  echo "== in-use segment =="
+  adb shell rm -f /sdcard/review2.mp4
+  adb shell "screenrecord --bit-rate 12000000 --time-limit 175 /sdcard/review2.mp4" &
+  REC2=$!
+  sleep 2
+  adb shell am instrument -w -r \
+    -e class io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#tapsLandOnTheTarget,io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#stopHaltsAnEndlessRun \
+    "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | grep -E 'INSTRUMENTATION_STATUS: stack=|OK \(|FAILURES|Tests run|Error|Exception' | head -20
+  sleep 2
+  adb shell pkill -SIGINT screenrecord || true
+  wait "$REC2" 2>/dev/null || true
+  sleep 2
+fi
 
 echo "== rehearsal =="
 reset_app
