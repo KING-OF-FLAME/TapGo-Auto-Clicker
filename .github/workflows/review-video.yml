@@ -3,6 +3,11 @@ name: Accessibility review video
 # Records the real app on an emulator for the Play Console Accessibility declaration
 # and attaches it to a GitHub release.
 on:
+  push:
+    branches: [ccr-4419db6f-tvg0xm]
+    paths:
+      - scripts/record-review-video.sh
+      - .github/workflows/review-video.yml
   workflow_dispatch:
     inputs:
       tag:
@@ -63,7 +68,7 @@ jobs:
       - name: Publish video
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ github.event.inputs.tag || 'review-video' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Review video" --notes "Accessibility review video (real app on an emulator)."
           gh release upload "$TAG" review.mp4 --clobber
