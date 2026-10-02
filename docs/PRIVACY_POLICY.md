@@ -2,7 +2,7 @@
 
 _Effective date: 30 September 2026_
 
-This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we") handles information. TapGo is developed by the owner of the `king-of-flame` GitHub account ("the developer"). Contact: **support@example.com** _(owner: replace before publishing)_.
+This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we") handles information. TapGo is developed by the owner of the `king-of-flame` GitHub account ("the developer"). Contact: **mr.yashraj5233@gmail.com**.
 
 ## Summary
 - No account, no sign-in, and no TapGo servers. We do not operate any backend.

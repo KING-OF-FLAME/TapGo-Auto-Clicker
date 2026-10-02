@@ -21,5 +21,5 @@ object Routes {
 object AppLinks {
     /** Public gist (the repo is private, so GitHub Pages is not available). */
     const val PRIVACY_POLICY_URL = "https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239"
-    const val SUPPORT_EMAIL = "support@example.com" // TODO(owner): replace with your real support address before release.
+    const val SUPPORT_EMAIL = "mr.yashraj5233@gmail.com"
 }

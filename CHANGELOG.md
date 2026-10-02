@@ -2,7 +2,12 @@
 
 All notable changes to TapGo. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow SemVer.
 
-## [1.0.0] - Unreleased (release candidate)
+## [1.0.1] - 2026-10-02
+### Changed
+- Privacy policy link now opens the public policy page; real support email in About.
+- Removed the About "Website & FAQ" link, which pointed to a page that does not exist.
+
+## [1.0.0] - 2026-10-02 (internal testing)
 ### Added
 - Scroll step (up/down/left/right, distance, speed, placeable scroll area).
 - Speed button in the Quick Auto Click floating controls (50 ms – 5 s presets, remembered).
