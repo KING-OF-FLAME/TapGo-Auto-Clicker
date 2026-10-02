@@ -50,7 +50,7 @@ jobs:
           "$SDKM" --install "platforms;android-37" > /dev/null || true
 
       - name: Build debug APK (Google test ads)
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Record on emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -64,7 +64,7 @@ jobs:
           disk-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/record-review-video.sh app/build/outputs/apk/debug/app-debug.apk review.mp4
+          script: bash scripts/record-review-video.sh app/build/outputs/apk/debug/app-debug.apk review.mp4 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
       - name: Encode HD MP4 (constant 30 fps, H.264)
         run: |

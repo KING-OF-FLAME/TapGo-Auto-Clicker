@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Records the Accessibility-declaration review video on a running emulator: real app, real taps.
 # Pass 1 (rehearsal) finds every button on screen; pass 2 replays the same flow quickly while recording,
-# so the video has no long pauses. Usage: scripts/record-review-video.sh <debug-apk> <output.mp4>
+# so the video has no long pauses.
+# Usage: scripts/record-review-video.sh <debug-apk> <output.mp4> [debug-androidTest-apk]
 set -u
-APK="$1"; OUT="$2"
+APK="$1"; OUT="$2"; TEST_APK="${3:-}"
 PKG="io.github.kingofflame.tapgo.debug"
 SVC="$PKG/io.github.kingofflame.tapgo.automation.TapGoAccessibilityService"
 WORK="$(mktemp -d)"; CACHE="$WORK/coords"; : > "$CACHE"
@@ -153,12 +154,14 @@ flow() {
   pause 3
   tapv finish "Finish" "Quick Auto Click" || true
   pause 2.5
-  tapv quick "Quick Auto Click" "Show floating controls"; pause 2.5
-  tapv show "Show floating controls" "Start automation"; pause 2
-  adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
   pause 3
-  tapv play "Start automation" "Pause"; pause 8
-  tapv stop "Stop automation" "Start automation" || true
+  # TapGo in use: the app's end-to-end test opens TapGo's floating controls over a demo screen,
+  # presses Play and the accessibility service performs real taps; then a run is stopped with Stop.
+  if [ "$MODE" = play ] && [ -n "$TEST_APK" ]; then
+    adb shell am instrument -w \
+      -e class io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#tapsLandOnTheTarget,io.github.kingofflame.tapgo.e2e.GestureEndToEndTest#stopHaltsAnEndlessRun \
+      "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tail -5
+  fi
   pause 3
 }
 
@@ -167,6 +170,7 @@ H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
 echo "screen ${W}x${H}"
 
 adb install -r -g "$APK" >/dev/null
+[ -n "$TEST_APK" ] && adb install -r -g "$TEST_APK" >/dev/null
 adb shell settings put system show_touches 1
 adb shell settings put global hide_error_dialogs 1 || true
 # No network: ads don't load, so the slow software-rendered emulator stays responsive.
