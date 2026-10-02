@@ -58,6 +58,9 @@ print("   on screen:", " | ".join(seen)[:2500])
 PY
   echo "   focus: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
   echo "   resumed: $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity')"
+  echo "   logcat:"
+  adb logcat -d -t 400 2>/dev/null | grep -i -E 'tapgo|AndroidRuntime|FATAL|ActivityTaskManager: START|Background activity|BAL|InputDispatcher|Navigation' | tail -25 | sed 's/^/     /'
+  adb logcat -c 2>/dev/null || true
 }
 
 # tap <step-id> <label> [attempts]: learn finds and caches the position; play reuses it instantly.
