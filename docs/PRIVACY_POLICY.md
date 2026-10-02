@@ -17,7 +17,6 @@ This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we"
 | Workflows (names, step types, on-screen positions stored as percentages, timings, repeat settings) | Run and edit your automations | No. Only if **you** export a file, which is saved where you choose. |
 | Preferences (theme, safety limits, Quick Auto Click settings, whether you accepted the Accessibility notice) | App behaviour | No |
 | Cached purchase status | Keep Pro/Remove Ads working offline | No |
-| Ad frequency counters (number of finished runs, last ad time) | Limit how often ads appear | No |
 
 This data is removed when you uninstall TapGo or clear its storage. Android backup and device-transfer are disabled for TapGo.
 
