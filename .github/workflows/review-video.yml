@@ -59,7 +59,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_4
-          cores: 2
+          cores: 4
           ram-size: 3072M
           disk-size: 3072M
           disable-animations: true

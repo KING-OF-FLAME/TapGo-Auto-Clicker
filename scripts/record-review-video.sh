@@ -177,7 +177,7 @@ adb shell svc data disable || true
 if [ -n "$TEST_APK" ]; then
   echo "== in-use segment =="
   adb shell rm -f /sdcard/review2.mp4
-  adb shell "screenrecord --bit-rate 12000000 --time-limit 175 /sdcard/review2.mp4" &
+  adb shell "screenrecord --size 720x1520 --bit-rate 6000000 --time-limit 175 /sdcard/review2.mp4" &
   REC2=$!
   sleep 2
   adb shell am instrument -w -r \
@@ -198,7 +198,7 @@ echo "== recording =="
 MODE=play
 reset_app
 adb shell rm -f /sdcard/review.mp4
-adb shell "screenrecord --bit-rate 12000000 --time-limit 175 /sdcard/review.mp4" &
+adb shell "screenrecord --size 720x1520 --bit-rate 6000000 --time-limit 175 /sdcard/review.mp4" &
 REC=$!
 sleep 2
 flow
