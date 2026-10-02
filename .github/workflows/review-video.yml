@@ -58,6 +58,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_4
           cores: 4
           ram-size: 3072M
           disk-size: 3072M
@@ -65,10 +66,20 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/record-review-video.sh app/build/outputs/apk/debug/app-debug.apk review.mp4
 
+      - name: Encode HD MP4 (constant 30 fps, H.264)
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -hide_banner -loglevel error -y -i review.mp4 \
+            -vf "fps=30,scale=720:-2:flags=lanczos" \
+            -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+            TapGo-accessibility-review.mp4
+          ffprobe -v error -show_entries format=duration:stream=width,height -of default=nw=1 TapGo-accessibility-review.mp4
+          ls -l review.mp4 TapGo-accessibility-review.mp4
+
       - name: Publish video
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.tag || 'review-video' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Review video" --notes "Accessibility review video (real app on an emulator)."
-          gh release upload "$TAG" review.mp4 --clobber
+          gh release upload "$TAG" TapGo-accessibility-review.mp4 --clobber
