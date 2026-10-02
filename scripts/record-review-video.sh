@@ -99,9 +99,22 @@ flow() {
   done
   tap agree "I agree, continue"; pause 3
   tap opensettings "Open Accessibility settings"; pause 3
-  tap downloaded "Downloaded apps" 3 || tap installed "Installed apps" 2 || true
-  pause 2
-  tap service "TapGo gestures" 4 || true
+  if [ "$MODE" = learn ]; then
+    dump
+    if ! grep -q 'com.android.settings' "$WORK/ui.xml"; then
+      echo "Accessibility settings did not open from the button; opening it directly"
+      adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
+      echo "settings-direct" >> "$WORK/flags"
+      sleep 3
+    fi
+  elif grep -q settings-direct "$WORK/flags" 2>/dev/null; then
+    adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
+    pause 2
+  fi
+  tap service "TapGo gestures" 3 || {
+    adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 600; pause 1.5
+    tap service2 "TapGo gestures" 3 || true
+  }
   pause 2.5
   tap toggle "Use TapGo gestures" 3 || true
   pause 2
@@ -116,7 +129,8 @@ flow() {
   tap finish "Finish" 3 || true
   pause 3
   tap quick "Quick Auto Click" 6; pause 3
-  tap show "Show floating controls" 6; pause 3
+  tap show "Show floating controls" 4 || { tap quick2 "Quick Auto Click" 3; pause 3; tap show2 "Show floating controls" 4; }
+  pause 3
   adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
   pause 3
   tap play "Start automation" 6; pause 7
