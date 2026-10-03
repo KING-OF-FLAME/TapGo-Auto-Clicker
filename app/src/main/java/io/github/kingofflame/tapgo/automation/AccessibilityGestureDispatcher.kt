@@ -16,6 +16,7 @@ class AccessibilityGestureDispatcher(private val service: AccessibilityService) 
     override fun screenSize(): ScreenSize = ScreenMetrics.current(service)
 
     override suspend fun dispatch(gesture: PixelGesture): DispatchResult {
+        if (gesture is PixelGesture.MultiPress && gesture.points.size > maxFingers()) return DispatchResult.Unsupported
         val description = try {
             build(gesture)
         } catch (e: IllegalArgumentException) {
@@ -73,4 +74,9 @@ class AccessibilityGestureDispatcher(private val service: AccessibilityService) 
     }
 
     private fun point(x: Float, y: Float) = Path().apply { moveTo(x, y) }
+
+    companion object {
+        /** Simultaneous strokes this device's accessibility gesture API accepts (10 on most phones). */
+        fun maxFingers(): Int = GestureDescription.getMaxStrokeCount()
+    }
 }

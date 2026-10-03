@@ -152,3 +152,19 @@ object WorkflowCodec {
         return current
     }
 }
+
+/** Single-chain JSON, used to keep the chain editor's draft across process death. */
+object ChainCodec {
+    private val json = Json { classDiscriminator = "type"; ignoreUnknownKeys = true; encodeDefaults = true }
+
+    fun encode(chain: io.github.kingofflame.tapgo.core.chain.Chain): String =
+        json.encodeToString(io.github.kingofflame.tapgo.core.chain.Chain.serializer(), chain)
+
+    fun decodeOrNull(text: String): io.github.kingofflame.tapgo.core.chain.Chain? = try {
+        json.decodeFromString(io.github.kingofflame.tapgo.core.chain.Chain.serializer(), text)
+    } catch (e: SerializationException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+}

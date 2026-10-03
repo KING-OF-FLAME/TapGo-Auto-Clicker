@@ -11,6 +11,8 @@ import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.automation.AccessibilityStatus
 import io.github.kingofflame.tapgo.automation.SessionRequest
+import io.github.kingofflame.tapgo.core.gate.Capability
+import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.ui.navigation.Routes
 import kotlinx.coroutines.launch
 
@@ -51,11 +53,14 @@ fun rememberAutomationLauncher(nav: NavController): (SessionRequest) -> Unit {
 }
 
 /**
- * Runs a saved workflow through the floating controls after checking Pro-only steps.
- * [onNeedsPro] is invoked instead when the workflow uses features the user has not unlocked.
+ * Runs a workflow through the floating controls after checking plan rules. [onNeedsPlan] receives
+ * the capabilities the workflow uses that the user's plan doesn't include.
  */
 @Composable
-fun rememberWorkflowRunner(nav: NavController, onNeedsPro: () -> Unit): (io.github.kingofflame.tapgo.core.model.Workflow) -> Unit {
+fun rememberWorkflowRunner(
+    nav: NavController,
+    onNeedsPlan: (Set<Capability>) -> Unit,
+): (io.github.kingofflame.tapgo.core.model.Workflow) -> Unit {
     val container = LocalAppContainer.current
     val openSession = rememberAutomationLauncher(nav)
     val scope = rememberCoroutineScope()
@@ -64,13 +69,55 @@ fun rememberWorkflowRunner(nav: NavController, onNeedsPro: () -> Unit): (io.gith
             scope.launch {
                 val c = container ?: return@launch
                 val entitlements = c.billing.entitlements.value
-                if (io.github.kingofflame.tapgo.core.gate.FeatureGate.missing(entitlements, workflow).isNotEmpty()) {
-                    onNeedsPro()
+                val missing = FeatureGate.missing(entitlements, workflow)
+                if (missing.isNotEmpty()) {
+                    onNeedsPlan(missing)
                 } else {
                     val s = c.settingsRepository.current()
                     openSession(
                         SessionRequest.RunWorkflow(
                             workflow,
+                            io.github.kingofflame.tapgo.automation.RunOptions(s.maxRunMinutes, s.stopOnScreenOff),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Runs a chain through the floating controls after checking plan rules for the chain and every
+ * workflow in it. [onNeedsPlan] receives what's missing.
+ */
+@Composable
+fun rememberChainRunner(
+    nav: NavController,
+    onNeedsPlan: (Set<Capability>) -> Unit,
+): (io.github.kingofflame.tapgo.core.chain.Chain) -> Unit {
+    val container = LocalAppContainer.current
+    val openSession = rememberAutomationLauncher(nav)
+    val scope = rememberCoroutineScope()
+    return remember(nav, container, openSession) {
+        { chain ->
+            scope.launch {
+                val c = container ?: return@launch
+                val entitlements = c.billing.entitlements.value
+                val workflows = c.workflowRepository.getAll().associateBy { it.id }
+                val used = chain.items.mapNotNull { workflows[it.workflowId] }
+                val missing = buildSet {
+                    if (!FeatureGate.has(entitlements, Capability.WorkflowChaining)) add(Capability.WorkflowChaining)
+                    FeatureGate.capabilityFor(chain.stopRules)?.takeUnless { FeatureGate.has(entitlements, it) }?.let(::add)
+                    used.forEach { addAll(FeatureGate.missing(entitlements, it)) }
+                }
+                if (missing.isNotEmpty()) {
+                    onNeedsPlan(missing)
+                } else {
+                    val s = c.settingsRepository.current()
+                    openSession(
+                        SessionRequest.RunChain(
+                            chain,
+                            workflows.filterKeys { id -> chain.items.any { it.workflowId == id } },
                             io.github.kingofflame.tapgo.automation.RunOptions(s.maxRunMinutes, s.stopOnScreenOff),
                         ),
                     )

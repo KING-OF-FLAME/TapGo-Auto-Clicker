@@ -7,7 +7,7 @@ object Routes {
     const val PRO = "pro"
     const val SETTINGS = "settings"
     const val QUICK = "quick"
-    const val EDITOR = "editor?id={id}"
+    const val EDITOR = "editor?id={id}&recording={recording}"
     const val DISCLOSURE = "disclosure"
     const val HELP = "help"
     const val PRIVACY = "privacy"
@@ -15,7 +15,16 @@ object Routes {
     const val HISTORY = "history"
     const val SCHEDULES = "schedules"
 
-    fun editor(id: String? = null): String = if (id == null) "editor" else "editor?id=$id"
+    fun editor(id: String? = null, recording: Boolean = false): String = when {
+        recording -> "editor?recording=true"
+        id == null -> "editor"
+        else -> "editor?id=$id"
+    }
+
+    const val CHAINS = "chains"
+    const val CHAIN_EDITOR = "chain?id={id}"
+
+    fun chainEditor(id: String? = null): String = if (id == null) "chain" else "chain?id=$id"
 
     val topLevel = setOf(HOME, WORKFLOWS, PRO, SETTINGS)
 }

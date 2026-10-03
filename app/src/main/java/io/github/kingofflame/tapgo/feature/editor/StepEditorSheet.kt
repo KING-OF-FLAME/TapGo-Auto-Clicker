@@ -29,11 +29,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import io.github.kingofflame.tapgo.automation.AccessibilityGestureDispatcher
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
@@ -83,7 +85,16 @@ fun StepEditorSheet(
                     }
                 }
                 is Action.MultiTap -> {
-                    Stepper("Fingers", a.points.size, Limits.MIN_MULTI_TAP_POINTS..Limits.MAX_MULTI_TAP_POINTS) { count ->
+                    val deviceMax = remember { AccessibilityGestureDispatcher.maxFingers() }
+                    val maxFingers = minOf(Limits.MAX_MULTI_TAP_POINTS, deviceMax).coerceAtLeast(Limits.MIN_MULTI_TAP_POINTS)
+                    if (deviceMax < Limits.MIN_MULTI_TAP_POINTS) {
+                        Text(
+                            "This phone doesn't support multi-finger gestures through Android's accessibility API.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Stepper("Fingers", a.points.size, Limits.MIN_MULTI_TAP_POINTS..maxFingers) { count ->
                         onChange(a.copy(points = WorkflowEditing.resizePoints(a.points, count)))
                     }
                     Text(
@@ -92,7 +103,7 @@ fun StepEditorSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     PlaceButton(onPlaceOnScreen)
-                    LabeledSlider("Tap length", a.durationMs, Limits.MIN_TAP_DURATION_MS..Limits.MAX_TAP_DURATION_MS) {
+                    LabeledSlider("Hold all fingers for", a.durationMs, Limits.MIN_TAP_DURATION_MS..Limits.MAX_TAP_DURATION_MS) {
                         onChange(a.copy(durationMs = it))
                     }
                 }

@@ -17,9 +17,15 @@ data class RunRecord(
     val gestures: Long,
     val cycles: Int,
     val result: RunResult,
-    /** Failure message, or why a scheduled run was skipped. */
+    /** Why it ended (failure message, stop rule, skip reason…); null for a normal finish. */
     val detail: String? = null,
     val scheduled: Boolean = false,
+    /** A workflow chain rather than a single workflow. */
+    val chain: Boolean = false,
+    /** Where it failed, e.g. "Step 3 · Tap". */
+    val failedStep: String? = null,
+    /** Chains with "Skip & continue": workflows that failed but were skipped. */
+    val skippedFailures: Int = 0,
 ) {
     val durationMs: Long get() = (endedAtMs - startedAtMs).coerceAtLeast(0)
 }

@@ -1,6 +1,7 @@
 package io.github.kingofflame.tapgo.automation
 
 import androidx.annotation.VisibleForTesting
+import io.github.kingofflame.tapgo.core.chain.Chain
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
@@ -29,6 +30,9 @@ sealed interface SessionRequest {
 
     data class RunWorkflow(val workflow: Workflow, val options: RunOptions) : SessionRequest
 
+    /** A chain plus the saved workflows it uses, keyed by id (resolved when the session opens). */
+    data class RunChain(val chain: Chain, val workflows: Map<String, Workflow>, val options: RunOptions) : SessionRequest
+
     data class Pick(val requestId: String, val kind: PickKind, val points: List<NormalizedPoint>) : SessionRequest
 
     /** Watch Me: record the user's own touches into a new workflow. */
@@ -46,11 +50,16 @@ sealed interface BridgeEvent {
         val gestures: Long = 0,
         val cycles: Int = 0,
         val scheduled: Boolean = false,
+        val chain: Boolean = false,
+        /** Where it failed, e.g. "Step 3 · Tap", if it failed on a step. */
+        val failedStep: String? = null,
+        /** Chains with "Skip & continue": how many workflows failed but were skipped. */
+        val skippedFailures: Int = 0,
     ) : BridgeEvent
     data class SaveQuickRequested(val targets: List<QuickTarget>, val settings: QuickSettings) : BridgeEvent
 
-    /** Watch Me finished; [workflow] is the recording, not yet saved. */
-    data class SaveRecordingRequested(val workflow: Workflow) : BridgeEvent
+    /** Watch Me finished; [workflow] is the recording, opened in the editor for review (not saved). */
+    data class RecordingFinished(val workflow: Workflow) : BridgeEvent
 
     /** The user dragged a workflow's markers on the overlay; [workflow] carries the new positions. */
     data class WorkflowPositionsChanged(val workflow: Workflow) : BridgeEvent

@@ -81,6 +81,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.AppContainer
 import io.github.kingofflame.tapgo.core.engine.ExecutionPlan
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
@@ -89,10 +90,13 @@ import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import io.github.kingofflame.tapgo.ui.ActionText
+import io.github.kingofflame.tapgo.ui.components.RunUntilCard
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
 import io.github.kingofflame.tapgo.ui.components.TapGoTopBar
+import io.github.kingofflame.tapgo.ui.components.UpgradeDialog
 import io.github.kingofflame.tapgo.ui.navigation.Routes
 import io.github.kingofflame.tapgo.ui.rememberAutomationLauncher
 import io.github.kingofflame.tapgo.ui.rememberWorkflowRunner
@@ -109,15 +113,17 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var proMessage by remember { mutableStateOf<String?>(null) }
+    var upgradeFor by remember { mutableStateOf<Capability?>(null) }
     var preview by remember { mutableStateOf(false) }
     val openSession = rememberAutomationLauncher(nav)
-    val runWorkflow = rememberWorkflowRunner(nav) { proMessage = "This workflow uses Pro steps." }
+    val runWorkflow = rememberWorkflowRunner(nav) { missing ->
+        upgradeFor = missing.maxByOrNull { it.tier }
+    }
 
     LaunchedEffect(event) {
         when (val e = event) {
             EditorEvent.Saved -> snackbar.showSnackbar("Workflow saved.")
-            EditorEvent.LimitReached -> proMessage =
-                "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} saved workflows. Plus and higher unlock unlimited workflows."
+            EditorEvent.LimitReached -> upgradeFor = Capability.UnlimitedWorkflows
             is EditorEvent.Message -> snackbar.showSnackbar(e.text)
             null -> Unit
         }
@@ -135,7 +141,14 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
 
     Scaffold(
         topBar = {
-            TapGoTopBar(if (state.isNew) "New workflow" else "Edit workflow", onBack = { back() }) {
+            TapGoTopBar(
+                when {
+                    state.fromRecording && state.isNew -> "Review recording"
+                    state.isNew -> "New workflow"
+                    else -> "Edit workflow"
+                },
+                onBack = { back() },
+            ) {
                 IconButton(onClick = { preview = true }) { Icon(Icons.Rounded.Visibility, contentDescription = "Preview sequence") }
                 IconButton(onClick = vm::save) { Icon(Icons.Rounded.Check, contentDescription = "Save workflow") }
             }
@@ -176,11 +189,10 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             onDuplicate = vm::duplicate,
             onDelete = vm::delete,
             onAdd = { action ->
-                if (!vm.add(action)) {
-                    val plan = FeatureGate.capabilityFor(action)?.tier?.name ?: "Pro"
-                    proMessage = "${ActionText.title(action)} needs TapGo $plan or higher."
-                }
+                if (!vm.add(action)) upgradeFor = FeatureGate.capabilityFor(action)
             },
+            onStopRules = vm::setStopRules,
+            onUpgrade = { upgradeFor = it },
             onEnableAll = vm::enableAll,
             defaultLoop = vm::defaultLoop,
             onRepeat = vm::setRepeat,
@@ -215,6 +227,9 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
     }
+    upgradeFor?.let { capability ->
+        UpgradeDialog(capability, onDismiss = { upgradeFor = null }, onSeePlans = { upgradeFor = null; nav.navigate(Routes.PRO) })
+    }
     proMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { proMessage = null },
@@ -244,6 +259,8 @@ private fun EditorContent(
     defaultLoop: () -> Action.Loop,
     onRepeat: (Repeat) -> Unit,
     onCycleDelay: (Long) -> Unit,
+    onStopRules: (List<StopCondition>) -> Unit,
+    onUpgrade: (Capability) -> Unit,
 ) {
     val steps = state.draft.steps
     LazyColumn(
@@ -251,6 +268,18 @@ private fun EditorContent(
         contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        if (state.fromRecording && state.isNew) {
+            item {
+                TapGoCard(container = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text("Do it once. TapGo does the repetition.", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Here is what Watch Me captured. Adjust the waits, delete or reorder steps, choose how often it " +
+                            "repeats and give it a name — then Save, or Run to try it.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
         item {
             OutlinedTextField(
                 value = state.draft.name,
@@ -344,6 +373,7 @@ private fun EditorContent(
             }
         }
         item { RepeatCard(state.draft, onRepeat, onCycleDelay) }
+        item { RunUntilCard(state.draft.stopRules, state.entitlements, onStopRules, onUpgrade) }
         item { Spacer(Modifier.height(Spacing.xxl)) }
     }
 }

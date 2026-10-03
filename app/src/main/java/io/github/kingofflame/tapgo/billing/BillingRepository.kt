@@ -17,6 +17,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import io.github.kingofflame.tapgo.BuildConfig
 import io.github.kingofflame.tapgo.core.billing.EntitlementReconciler
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.billing.PlanChange
 import io.github.kingofflame.tapgo.core.billing.ProductIds
 import io.github.kingofflame.tapgo.core.billing.PurchaseRecord
 import io.github.kingofflame.tapgo.core.billing.PurchaseStatus
@@ -62,6 +63,12 @@ sealed interface PurchaseEvent {
     data object Pending : PurchaseEvent
     data object Cancelled : PurchaseEvent
     data object AlreadyOwned : PurchaseEvent
+
+    /** The plan is already included in a lifetime unlock; nothing to buy. */
+    data object AlreadyIncluded : PurchaseEvent
+
+    /** A downgrade was accepted; it starts at the next renewal. */
+    data object DowngradeScheduled : PurchaseEvent
     data class Error(val message: String) : PurchaseEvent
 }
 
@@ -128,6 +135,9 @@ class BillingRepository(
     val events: SharedFlow<PurchaseEvent> = _events.asSharedFlow()
 
     private var details: Map<String, ProductDetails> = emptyMap()
+
+    /** The active subscription Play last reported, needed to switch plans instead of stacking them. */
+    private var activeSubscription: Purchase? = null
     private var retryDelayMs = INITIAL_RETRY_MS
     private var retryJob: Job? = null
 
@@ -186,12 +196,31 @@ class BillingRepository(
      */
     fun launchPurchase(activity: Activity, productId: String, basePlanId: String? = null): Boolean {
         val productDetails = details[productId] ?: return false
+        val target = ProductIds.tierOf(productId)
+        if (target != null && PlanChange.alreadyCovered(_entitlements.value, target)) {
+            _events.tryEmit(PurchaseEvent.AlreadyIncluded)
+            return true
+        }
         val detailsParams = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(productDetails)
+        val builder = BillingFlowParams.newBuilder()
+        var change = PlanChange.Kind.New
         if (productId in ProductIds.subscriptions) {
             val token = _products.value[offerKey(productId, basePlanId)]?.offerToken ?: return false
             detailsParams.setOfferToken(token)
+            val current = activeSubscription
+            val currentTier = current?.products?.mapNotNull(ProductIds::tierOf)?.maxOrNull() ?: Tier.Free
+            change = PlanChange.kind(currentTier, target ?: Tier.Free)
+            if (current != null && change != PlanChange.Kind.New) {
+                builder.setSubscriptionUpdateParams(
+                    BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                        .setOldPurchaseToken(current.purchaseToken)
+                        .setSubscriptionReplacementMode(replacementMode(change))
+                        .build(),
+                )
+            }
         }
-        val params = BillingFlowParams.newBuilder()
+        pendingChange = change
+        val params = builder
             .setProductDetailsParamsList(listOf(detailsParams.build()))
             .build()
         val result = client.launchBillingFlow(activity, params)
@@ -204,14 +233,31 @@ class BillingRepository(
         return true
     }
 
+    private var pendingChange = PlanChange.Kind.New
+
+    /**
+     * Upgrades take effect now and charge the prorated difference; downgrades wait for the next
+     * renewal so the user keeps what they paid for; monthly <-> yearly switches now with credit.
+     */
+    @Suppress("DEPRECATION")
+    private fun replacementMode(kind: PlanChange.Kind): Int = when (kind) {
+        PlanChange.Kind.Upgrade -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
+        PlanChange.Kind.Downgrade -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+        PlanChange.Kind.ChangePeriod, PlanChange.Kind.New ->
+            BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
+    }
+
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
         scope.launch {
             when (result.responseCode) {
                 BillingClient.BillingResponseCode.OK -> {
                     purchases.orEmpty().forEach { purchase ->
                         when (purchase.purchaseState) {
-                            Purchase.PurchaseState.PURCHASED ->
+                            Purchase.PurchaseState.PURCHASED -> if (pendingChange == PlanChange.Kind.Downgrade) {
+                                _events.tryEmit(PurchaseEvent.DowngradeScheduled)
+                            } else {
                                 purchase.products.forEach { _events.tryEmit(PurchaseEvent.Purchased(it)) }
+                            }
                             Purchase.PurchaseState.PENDING -> _events.tryEmit(PurchaseEvent.Pending)
                             else -> Unit
                         }
@@ -297,6 +343,7 @@ class BillingRepository(
                 }
             }
         }
+        activeSubscription = completed.firstOrNull { p -> p.products.any { it in ProductIds.subscriptions } }
         val records = (purchases - passes.toSet()).map { it.toRecord() }
         val reconciled = reconciler.onPlayResult(records, clock())
         base = reconciled.entitlements

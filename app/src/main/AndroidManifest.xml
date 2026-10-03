@@ -4,12 +4,14 @@
 
     <!--
         TapGo's own permissions are only for Scheduled start: an alarm at the time the user picked,
-        and re-arming those alarms after a reboot. INTERNET, ACCESS_NETWORK_STATE, AD_ID and BILLING
+        re-arming those alarms after a reboot, and an optional notice when a scheduled run is skipped. INTERNET, ACCESS_NETWORK_STATE, AD_ID and BILLING
         are merged from the Google Mobile Ads, UMP and Play Billing SDKs. See docs/PERMISSIONS.md.
         Floating controls use TYPE_ACCESSIBILITY_OVERLAY, so SYSTEM_ALERT_WINDOW is NOT required.
     -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Optional: tells the user when a scheduled run had to be skipped. Asked only on the Schedules screen. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".TapGoApplication"

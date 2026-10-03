@@ -263,6 +263,9 @@ class WorkflowEngine(
                     }
                 }
                 DispatchResult.Rejected -> throw GestureFailure(RunOutcome.ServiceDisconnected)
+                DispatchResult.Unsupported -> throw GestureFailure(
+                    RunOutcome.Failed("This phone can't perform this gesture (too many fingers at once). Use fewer fingers."),
+                )
             }
             pendingGapMs = config.minGapBetweenGesturesMs
         }

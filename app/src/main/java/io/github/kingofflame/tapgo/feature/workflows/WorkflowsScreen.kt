@@ -2,6 +2,8 @@
 
 package io.github.kingofflame.tapgo.feature.workflows
 
+import io.github.kingofflame.tapgo.ui.components.UpgradeDialog
+import io.github.kingofflame.tapgo.core.gate.Capability
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,9 +86,9 @@ fun WorkflowsScreen(nav: NavController) {
     val workflows by (container?.workflowRepository?.workflows ?: flowOf(null)).collectAsStateWithLifecycle(null)
     val entitlements by (container?.billing?.entitlements ?: MutableStateFlow(Entitlements.Free)).collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
-    var proPrompt by remember { mutableStateOf<String?>(null) }
+    var proPrompt by remember { mutableStateOf<Capability?>(null) }
     var pendingDelete by remember { mutableStateOf<Workflow?>(null) }
-    val runWorkflow = rememberWorkflowRunner(nav) { proPrompt = "This workflow uses section loops or double taps, which are part of Pro." }
+    val runWorkflow = rememberWorkflowRunner(nav) { missing -> proPrompt = missing.maxByOrNull { it.tier } }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && container != null) {
@@ -126,7 +128,7 @@ fun WorkflowsScreen(nav: NavController) {
         if (FeatureGate.canCreateWorkflow(entitlements, count)) {
             nav.navigate(Routes.editor())
         } else {
-            proPrompt = "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} workflows. Pro unlocks unlimited workflows."
+            proPrompt = Capability.UnlimitedWorkflows
         }
     }
 
@@ -137,26 +139,26 @@ fun WorkflowsScreen(nav: NavController) {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Import workflows" + if (entitlements.pro) "" else " (Pro)") },
+                            text = { Text("Import workflows" + if (FeatureGate.canImportExport(entitlements)) "" else " (Pro)") },
                             leadingIcon = { Icon(Icons.Rounded.FileDownload, null) },
                             onClick = {
                                 menu = false
                                 if (FeatureGate.canImportExport(entitlements)) {
                                     importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                                 } else {
-                                    proPrompt = "Import and export of workflow files is part of Pro."
+                                    proPrompt = Capability.ImportExport
                                 }
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Export all" + if (entitlements.pro) "" else " (Pro)") },
+                            text = { Text("Export all" + if (FeatureGate.canImportExport(entitlements)) "" else " (Pro)") },
                             leadingIcon = { Icon(Icons.Rounded.FileUpload, null) },
                             onClick = {
                                 menu = false
                                 if (FeatureGate.canImportExport(entitlements)) {
                                     exportLauncher.launch("tapgo-workflows.json")
                                 } else {
-                                    proPrompt = "Import and export of workflow files is part of Pro."
+                                    proPrompt = Capability.ImportExport
                                 }
                             },
                         )
@@ -209,7 +211,7 @@ fun WorkflowsScreen(nav: NavController) {
                             scope.launch {
                                 val result = container?.workflowRepository?.duplicate(wf.id, entitlements)
                                 when (result) {
-                                    SaveResult.LimitReached -> proPrompt = "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} workflows."
+                                    SaveResult.LimitReached -> proPrompt = Capability.UnlimitedWorkflows
                                     is SaveResult.Saved -> snackbar.showSnackbar("Duplicated.")
                                     else -> Unit
                                 }
@@ -223,24 +225,23 @@ fun WorkflowsScreen(nav: NavController) {
         }
     }
 
-    proPrompt?.let { message ->
-        AlertDialog(
-            onDismissRequest = { proPrompt = null },
-            title = { Text("TapGo Pro") },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { proPrompt = null; nav.navigate(Routes.PRO) }) { Text("See Pro") } },
-            dismissButton = { TextButton(onClick = { proPrompt = null }) { Text("Not now") } },
-        )
+    proPrompt?.let { capability ->
+        UpgradeDialog(capability, onDismiss = { proPrompt = null }, onSeePlans = { proPrompt = null; nav.navigate(Routes.PRO) })
     }
     pendingDelete?.let { wf ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Delete “${wf.name}”?") },
-            text = { Text("This removes the workflow from this device. It can't be undone.") },
+            text = {
+                Text(
+                    "This removes the workflow from this device. It can't be undone. Schedules that start it are " +
+                        "removed too, and chains that use it will ask you to replace it.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
-                    scope.launch { container?.workflowRepository?.delete(wf.id) }
+                    scope.launch { container?.deleteWorkflow(wf.id) }
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },

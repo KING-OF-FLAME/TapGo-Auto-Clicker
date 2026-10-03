@@ -17,16 +17,23 @@ import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.history.RunRecord
 import io.github.kingofflame.tapgo.core.history.RunResult
 import io.github.kingofflame.tapgo.core.model.QuickSessionBuilder
+import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.data.SaveResult
 import io.github.kingofflame.tapgo.data.WorkflowRepository
+import io.github.kingofflame.tapgo.data.chain.ChainRepository
 import io.github.kingofflame.tapgo.data.db.TapGoDatabase
 import io.github.kingofflame.tapgo.data.history.RunHistoryRepository
 import io.github.kingofflame.tapgo.data.settings.SettingsRepository
 import io.github.kingofflame.tapgo.schedule.ScheduleAlarms
+import io.github.kingofflame.tapgo.schedule.ScheduleNotifier
 import io.github.kingofflame.tapgo.schedule.ScheduleRepository
+import io.github.kingofflame.tapgo.ui.WorkflowText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -40,6 +47,7 @@ class AppContainer(private val app: Application) {
     val settingsRepository = SettingsRepository(app)
     val runHistory = RunHistoryRepository(app)
     val schedules = ScheduleRepository(app)
+    val chains = ChainRepository(app)
     val automationBridge = AutomationBridge()
     val billing = BillingRepository(app, appScope, settingsRepository)
     val ads = AdsManager(app, appScope, billing, automationBridge, AdPolicy())
@@ -59,19 +67,18 @@ class AppContainer(private val app: Application) {
                                 gestures = event.gestures,
                                 cycles = event.cycles,
                                 result = RunResult.of(event.outcome),
-                                detail = (event.outcome as? RunOutcome.Failed)?.message,
+                                detail = if (event.outcome == RunOutcome.Completed) null else WorkflowText.outcome(event.outcome),
                                 scheduled = event.scheduled,
+                                chain = event.chain,
+                                failedStep = event.failedStep,
+                                skippedFailures = event.skippedFailures,
                             ),
                         )
                     }
                     is BridgeEvent.SaveQuickRequested -> saveQuickSession(event)
-                    is BridgeEvent.SaveRecordingRequested -> {
-                        val message = when (val result = workflowRepository.save(event.workflow, billing.entitlements.value)) {
-                            is SaveResult.Saved -> "Saved “${result.workflow.name}”. Open it from Workflows to run or edit it."
-                            SaveResult.LimitReached -> "Your workflow limit is reached. Delete one to save this recording."
-                            is SaveResult.Invalid -> result.reasons.firstOrNull() ?: "Could not save the recording."
-                        }
-                        automationBridge.showMessage(message)
+                    is BridgeEvent.RecordingFinished -> {
+                        pendingRecording = event.workflow
+                        _recordingReady.tryEmit(Unit)
                     }
                     is BridgeEvent.WorkflowPositionsChanged -> {
                         // Saved workflows keep the new marker positions automatically.
@@ -82,6 +89,27 @@ class AppContainer(private val app: Application) {
                 }
             }
         }
+    }
+
+    /** Watch Me recording waiting to be opened in the editor for review. */
+    private var pendingRecording: Workflow? = null
+    private val _recordingReady = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
+
+    /** Fires when a Watch Me recording is ready for review; the UI opens the editor. */
+    val recordingReady: Flow<Unit> = _recordingReady.asSharedFlow()
+
+    /** Hands the pending recording to the editor exactly once. */
+    fun takePendingRecording(): Workflow? {
+        val recording = pendingRecording
+        pendingRecording = null
+        _recordingReady.resetReplayCache()
+        return recording
+    }
+
+    /** Deletes a workflow and every schedule that starts it. Chains show it as missing. */
+    suspend fun deleteWorkflow(id: String) {
+        workflowRepository.delete(id)
+        schedules.removeForWorkflow(id)
     }
 
     /**
@@ -126,6 +154,7 @@ class AppContainer(private val app: Application) {
                     scheduled = true,
                 ),
             )
+            ScheduleNotifier.notifySkipped(app, schedule.workflowName, skipReason ?: "The run could not be started.")
         }
     }
 

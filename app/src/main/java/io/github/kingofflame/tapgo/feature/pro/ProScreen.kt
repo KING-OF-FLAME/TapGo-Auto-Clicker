@@ -38,9 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +62,9 @@ import io.github.kingofflame.tapgo.billing.offerKey
 import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.billing.ProductIds
 import io.github.kingofflame.tapgo.core.billing.Tier
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
+import io.github.kingofflame.tapgo.ui.components.PlanBadge
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
 import io.github.kingofflame.tapgo.ui.components.TapGoTopBar
@@ -95,6 +97,8 @@ fun ProScreen(onBack: (() -> Unit)?) {
                     PurchaseEvent.Pending -> "Payment pending. Your unlock activates once Google Play confirms it."
                     PurchaseEvent.Cancelled -> "Purchase cancelled."
                     PurchaseEvent.AlreadyOwned -> "You already own this. Restoring…"
+                    PurchaseEvent.AlreadyIncluded -> "Your lifetime plan already includes this."
+                    PurchaseEvent.DowngradeScheduled -> "Done. Your current plan stays until it renews, then switches."
                     is PurchaseEvent.Error -> event.message
                 },
             )
@@ -123,23 +127,6 @@ fun ProScreen(onBack: (() -> Unit)?) {
         )
     }
 }
-
-private data class PlanInfo(val tier: Tier, val tagline: String, val features: List<String>)
-
-private val plans = listOf(
-    PlanInfo(
-        Tier.Plus, "Everything free, minus the limits",
-        listOf("No ads", "Unlimited saved workflows", "Double tap", "Run history"),
-    ),
-    PlanInfo(
-        Tier.Pro, "For serious automation",
-        listOf("Everything in Plus", "Section loops", "Multi-finger tap", "Scheduled start", "Import / export"),
-    ),
-    PlanInfo(
-        Tier.Max, "Record once, repeat anytime",
-        listOf("Everything in Pro", "Watch Me recorder", "Runs up to 24 hours"),
-    ),
-)
 
 @Composable
 fun ProContent(
@@ -172,13 +159,17 @@ fun ProContent(
                 Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(Spacing.md))
                 Text(
-                    if (entitlements.tier == Tier.Free) "Build without limits" else "You have TapGo ${entitlements.tier.name}",
+                    if (entitlements.tier == Tier.Free) "Do more with TapGo" else "You have TapGo ${entitlements.tier.name}",
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    "Pay monthly, yearly, or once for life. No account needed.",
+                    when {
+                        entitlements.lifetimeTier != Tier.Free && entitlements.lifetimeTier == entitlements.tier -> "Lifetime unlock — yours for good."
+                        entitlements.subscriptionTier != Tier.Free -> "Subscription active. Manage or cancel any time in Google Play."
+                        else -> "Free keeps every basic tap, swipe and scroll. Plans add power tools."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.9f),
                 )
@@ -194,6 +185,19 @@ fun ProContent(
                 )
             }
         }
+        if (entitlements.redundantSubscription) {
+            TapGoCard(container = MaterialTheme.colorScheme.errorContainer) {
+                Text("You have a subscription you don't need", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Your lifetime ${entitlements.lifetimeTier.name} already covers your ${entitlements.subscriptionTier.name} " +
+                        "subscription. Cancel it in Google Play so it doesn't renew.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = {
+                    uriHandler.openUri("https://play.google.com/store/account/subscriptions?package=$packageName")
+                }) { Text("Open Google Play subscriptions") }
+            }
+        }
 
         SectionHeader("Choose a plan")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -202,21 +206,30 @@ fun ProContent(
                     selected = period == p,
                     onClick = { period = p },
                     shape = SegmentedButtonDefaults.itemShape(i, BillingPeriod.entries.size),
-                ) { Text(p.label) }
+                ) { Text(p.label, maxLines = 1) }
             }
         }
-        plans.forEach { plan ->
+        Text(
+            when (period) {
+                BillingPeriod.Monthly -> "Renews every month until you cancel."
+                BillingPeriod.Yearly -> "Renews every year until you cancel."
+                BillingPeriod.Lifetime -> "Pay once. No renewals, no expiry."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        listOf(Tier.Plus, Tier.Pro, Tier.Max).forEach { tier ->
             val (productId, basePlan) = when (period) {
-                BillingPeriod.Lifetime -> ProductIds.lifetimeFor(plan.tier)!! to null
-                BillingPeriod.Monthly -> ProductIds.subscriptionFor(plan.tier)!! to ProductIds.BASE_PLAN_MONTHLY
-                BillingPeriod.Yearly -> ProductIds.subscriptionFor(plan.tier)!! to ProductIds.BASE_PLAN_YEARLY
+                BillingPeriod.Lifetime -> ProductIds.lifetimeFor(tier)!! to null
+                BillingPeriod.Monthly -> ProductIds.subscriptionFor(tier)!! to ProductIds.BASE_PLAN_MONTHLY
+                BillingPeriod.Yearly -> ProductIds.subscriptionFor(tier)!! to ProductIds.BASE_PLAN_YEARLY
             }
             PlanCard(
-                plan = plan,
+                tier = tier,
                 period = period,
                 offer = products[offerKey(productId, basePlan)],
-                owned = entitlements.tier >= plan.tier,
-                highlighted = plan.tier == Tier.Pro,
+                entitlements = entitlements,
+                highlighted = tier == Tier.Pro,
                 status = status,
                 onBuy = { onBuy(productId, basePlan) },
             )
@@ -231,7 +244,7 @@ fun ProContent(
                 "A one-time pass. Doesn't renew and doesn't include plan features."
             },
             offer = products[ProductIds.AD_PASS_7_DAYS],
-            owned = false,
+            owned = entitlements.plus || entitlements.removeAds,
             highlighted = false,
             status = status,
             onBuy = { onBuy(ProductIds.AD_PASS_7_DAYS, null) },
@@ -240,30 +253,36 @@ fun ProContent(
             title = "Remove Ads forever",
             body = "Keep the free features and remove all ads for good. Doesn't include plan features.",
             offer = products[ProductIds.REMOVE_ADS_LIFETIME],
-            owned = entitlements.removeAds || entitlements.plus,
+            owned = entitlements.removeAds || entitlements.lifetimeTier != Tier.Free,
             highlighted = false,
             status = status,
             onBuy = { onBuy(ProductIds.REMOVE_ADS_LIFETIME, null) },
         )
 
-        SectionHeader("Compare")
-        ComparisonTable()
+        SectionHeader("Compare plans")
+        ComparisonTable(entitlements.tier)
 
         if (status is BillingStatus.Unavailable) {
-            Text(status.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            TapGoCard(container = MaterialTheme.colorScheme.errorContainer) {
+                Text("Google Play isn't available", style = MaterialTheme.typography.titleSmall)
+                Text(status.message, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Anything you already bought keeps working. Try again when you're online.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         TextButton(onClick = onRestore, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Restore purchases") }
         TextButton(
-            onClick = {
-                uriHandler.openUri("https://play.google.com/store/account/subscriptions?package=$packageName")
-            },
+            onClick = { uriHandler.openUri("https://play.google.com/store/account/subscriptions?package=$packageName") },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) { Text("Manage or cancel subscription") }
         Text(
             "Payments are processed by Google Play. Monthly and yearly plans renew automatically until you cancel " +
-                "in Google Play; cancel any time and keep access until the end of the period you paid for. Lifetime " +
-                "unlocks are paid once. Purchases are tied to your Google account and restore automatically on " +
-                "reinstall. Refunds follow Google Play's policies.",
+                "in Google Play; cancel any time and keep access until the end of the period you paid for. Switching " +
+                "to a higher plan starts now with the price difference prorated; switching to a lower plan starts at " +
+                "your next renewal. Lifetime unlocks are paid once. Purchases are tied to your Google account and " +
+                "restore automatically on reinstall. Refunds follow Google Play's policies.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -276,12 +295,19 @@ fun ProContent(
 private fun formatDate(ms: Long): String =
     java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(ms))
 
+private fun tagline(tier: Tier): String = when (tier) {
+    Tier.Free -> ""
+    Tier.Plus -> "No ads, no limits on the basics"
+    Tier.Pro -> "Serious automation"
+    Tier.Max -> "Do it once. TapGo does the repetition."
+}
+
 @Composable
 private fun PlanCard(
-    plan: PlanInfo,
+    tier: Tier,
     period: BillingPeriod,
     offer: ProductOffer?,
-    owned: Boolean,
+    entitlements: Entitlements,
     highlighted: Boolean,
     status: BillingStatus,
     onBuy: () -> Unit,
@@ -290,35 +316,40 @@ private fun PlanCard(
         container = if (highlighted) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("TapGo ${plan.tier.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (highlighted) Text("Most popular", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+            PlanBadge(tier)
+            Spacer(Modifier.width(Spacing.sm))
+            Text("TapGo ${tier.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (highlighted) Text("Popular", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
         }
-        Text(plan.tagline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tagline(tier), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(Spacing.sm))
-        plan.features.forEach { feature ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Spacing.xxs)) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = BrandColors.Success, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(Spacing.sm))
-                Text(feature, style = MaterialTheme.typography.bodyMedium)
-            }
+        if (tier > Tier.Plus) {
+            FeatureLine("Everything in ${Tier.entries[tier.ordinal - 1].name}", strong = true)
         }
+        Capability.forTier(tier).forEach { FeatureLine(it.title) }
         Spacer(Modifier.height(Spacing.md))
+        val lifetimeCovers = entitlements.lifetimeTier >= tier
+        val isCurrentSubscription = entitlements.subscriptionTier == tier && period != BillingPeriod.Lifetime
         when {
-            owned -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = BrandColors.Success)
-                Spacer(Modifier.width(Spacing.xs))
-                Text("Included in your plan", style = MaterialTheme.typography.titleMedium, color = BrandColors.Success)
-            }
+            lifetimeCovers -> Owned("Yours for life")
+            isCurrentSubscription -> Owned("Your subscription")
+            entitlements.tier > tier && period == BillingPeriod.Lifetime -> Owned("Included in your plan")
             offer?.formattedPrice != null -> {
-                val label = when (period) {
+                val price = when (period) {
                     BillingPeriod.Monthly -> "${offer.formattedPrice} / month"
                     BillingPeriod.Yearly -> "${offer.formattedPrice} / year"
                     BillingPeriod.Lifetime -> "${offer.formattedPrice} once"
                 }
+                val label = when {
+                    period == BillingPeriod.Lifetime -> price
+                    entitlements.subscriptionTier == Tier.Free -> price
+                    entitlements.subscriptionTier < tier -> "Upgrade · $price"
+                    else -> "Switch at renewal · $price"
+                }
                 if (highlighted) {
-                    Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)) { Text(label) }
+                    Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)) { Text(label, textAlign = TextAlign.Center) }
                 } else {
-                    OutlinedButton(onClick = onBuy, modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)) { Text(label) }
+                    OutlinedButton(onClick = onBuy, modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)) { Text(label, textAlign = TextAlign.Center) }
                 }
             }
             else -> Text(
@@ -327,6 +358,24 @@ private fun PlanCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun FeatureLine(text: String, strong: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Spacing.xxs)) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = BrandColors.Success, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(Spacing.sm))
+        Text(text, style = if (strong) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun Owned(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = BrandColors.Success)
+        Spacer(Modifier.width(Spacing.xs))
+        Text(text, style = MaterialTheme.typography.titleMedium, color = BrandColors.Success)
     }
 }
 
@@ -370,35 +419,36 @@ private fun ProductCard(
 }
 
 @Composable
-private fun ComparisonTable() {
-    data class Row4(val label: String, val free: Any, val plus: Any, val pro: Any, val max: Any)
-    val rows = listOf(
-        Row4("Tap, swipe, scroll, hold, wait", true, true, true, true),
-        Row4("Quick Auto Click", true, true, true, true),
-        Row4("Saved workflows", "${FeatureGate.FREE_MAX_SAVED_WORKFLOWS}", "∞", "∞", "∞"),
-        Row4("Ads", "Yes", "No", "No", "No"),
-        Row4("Double tap · run history", false, true, true, true),
-        Row4("Loops · multi-finger tap", false, false, true, true),
-        Row4("Scheduled start · import/export", false, false, true, true),
-        Row4("Watch Me recorder", false, false, false, true),
-        Row4("Longest run", "8 h", "8 h", "8 h", "24 h"),
-    )
+private fun ComparisonTable(current: Tier) {
+    val columns = Tier.entries
     TapGoCard {
         Row {
             Text("", Modifier.weight(2f))
-            listOf("Free", "Plus", "Pro", "Max").forEach {
-                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            columns.forEach {
+                Text(
+                    it.name,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    color = if (it == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
             }
         }
-        rows.forEach { r ->
-            Row(Modifier.padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(r.label, Modifier.weight(2f), style = MaterialTheme.typography.bodySmall)
-                Cell(r.free, Modifier.weight(1f))
-                Cell(r.plus, Modifier.weight(1f))
-                Cell(r.pro, Modifier.weight(1f))
-                Cell(r.max, Modifier.weight(1f))
-            }
+        ComparisonRow("Taps, swipes, scrolls, holds, waits", columns.map { true })
+        ComparisonRow("Quick Auto Click & repeats", columns.map { true })
+        ComparisonRow("Saved workflows", columns.map { if (it == Tier.Free) "${FeatureGate.FREE_MAX_SAVED_WORKFLOWS}" else "∞" })
+        Capability.entries.filter { it != Capability.UnlimitedWorkflows }.forEach { cap ->
+            ComparisonRow(cap.title, columns.map { it >= cap.tier })
         }
+    }
+}
+
+@Composable
+private fun ComparisonRow(label: String, values: List<Any>) {
+    Row(Modifier.padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(2f), style = MaterialTheme.typography.bodySmall)
+        values.forEach { Cell(it, Modifier.weight(1f)) }
     }
 }
 

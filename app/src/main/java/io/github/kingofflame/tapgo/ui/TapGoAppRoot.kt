@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +29,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.feature.about.AboutScreen
+import io.github.kingofflame.tapgo.feature.chain.ChainEditorScreen
+import io.github.kingofflame.tapgo.feature.chain.ChainsScreen
 import io.github.kingofflame.tapgo.feature.editor.EditorScreen
 import io.github.kingofflame.tapgo.feature.help.HelpPermissionsScreen
 import io.github.kingofflame.tapgo.feature.history.HistoryScreen
@@ -58,6 +61,11 @@ fun TapGoAppRoot(startOnboarding: Boolean) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showBar = route in Routes.topLevel
+
+    // Watch Me hands its recording to the editor for review as soon as the user taps ✓.
+    LaunchedEffect(container) {
+        container?.recordingReady?.collect { nav.navigate(Routes.editor(recording = true)) }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -99,9 +107,19 @@ fun TapGoAppRoot(startOnboarding: Boolean) {
             composable(Routes.QUICK) { QuickClickScreen(nav) }
             composable(
                 Routes.EDITOR,
-                arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("recording") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) {
                 if (container != null) EditorScreen(nav, container)
+            }
+            composable(Routes.CHAINS) { ChainsScreen(nav) }
+            composable(
+                Routes.CHAIN_EDITOR,
+                arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                ChainEditorScreen(nav, entry.arguments?.getString("id"))
             }
             composable(Routes.DISCLOSURE) {
                 DisclosureScreen(

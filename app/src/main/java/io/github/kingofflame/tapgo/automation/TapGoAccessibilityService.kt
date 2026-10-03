@@ -14,6 +14,11 @@ import io.github.kingofflame.tapgo.R
 import io.github.kingofflame.tapgo.TapGoApplication
 import io.github.kingofflame.tapgo.automation.overlay.OverlayAwareDispatcher
 import io.github.kingofflame.tapgo.automation.overlay.OverlayController
+import io.github.kingofflame.tapgo.core.chain.ChainRunner
+import io.github.kingofflame.tapgo.core.chain.ChainState
+import io.github.kingofflame.tapgo.core.chain.Chains
+import io.github.kingofflame.tapgo.core.chain.OnFailure
+import io.github.kingofflame.tapgo.core.engine.EngineConfig
 import io.github.kingofflame.tapgo.core.engine.GestureDispatcher
 import io.github.kingofflame.tapgo.core.engine.GestureMapper
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
@@ -28,6 +33,7 @@ import io.github.kingofflame.tapgo.core.model.QuickTarget
 import io.github.kingofflame.tapgo.core.model.Recording
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
+import io.github.kingofflame.tapgo.ui.ActionText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -52,6 +58,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private var scope: CoroutineScope? = null
     private var engine: WorkflowEngine? = null
+    private var chainRunner: ChainRunner? = null
     private var dispatcher: GestureDispatcher? = null
 
     /** Watch Me replays one recorded touch at a time; a new gesture would cancel one in flight. */
@@ -62,17 +69,24 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
     private var currentRequest: SessionRequest? = null
     private var currentWorkflowId: String? = null
 
-    /** When the current run started (for run history), 0 while idle. */
+    /** When the current run (or chain) started, for run history; 0 while idle. */
     private var runStartedAtMs = 0L
     private var runIsScheduled = false
 
+    /** Chain item whose markers the overlay currently shows, to redraw only when it changes. */
+    private var shownChainItem = -1
+
+    private val container get() = (application as TapGoApplication).container
+
     private val bridge: AutomationBridge
-        get() = (application as TapGoApplication).container.automationBridge
+        get() = container.automationBridge
+
+    private val chainActive: Boolean get() = chainRunner?.isRunning == true
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF && stopOnScreenOff()) {
-                engine?.stop(RunOutcome.ScreenTurnedOff)
+                stopEverythingRunning(RunOutcome.ScreenTurnedOff)
             }
         }
     }
@@ -81,34 +95,16 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         super.onServiceConnected()
         val serviceScope = MainScope()
         scope = serviceScope
+        val environment = AndroidRunEnvironment(this)
         val gestureDispatcher = OverlayAwareDispatcher(AccessibilityGestureDispatcher(this)) { overlay }
         dispatcher = gestureDispatcher
-        val newEngine = WorkflowEngine(gestureDispatcher, serviceScope)
+        val newEngine = WorkflowEngine(gestureDispatcher, serviceScope, EngineConfig(), environment)
         engine = newEngine
+        val newChainRunner = ChainRunner(newEngine, serviceScope, environment)
+        chainRunner = newChainRunner
         overlay = OverlayController(this, this)
-        serviceScope.launch {
-            newEngine.state.collect { state ->
-                bridge.publishRunState(state)
-                overlay?.setRunState(state)
-                if (state is RunState.Active && runStartedAtMs == 0L) runStartedAtMs = System.currentTimeMillis()
-                if (state is RunState.Finished) {
-                    bridge.emit(
-                        BridgeEvent.RunFinished(
-                            workflowId = currentWorkflowId,
-                            outcome = state.outcome,
-                            workflowName = state.workflowName,
-                            startedAtMs = runStartedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis(),
-                            gestures = state.gesturesPerformed,
-                            cycles = state.cyclesCompleted,
-                            scheduled = runIsScheduled,
-                        ),
-                    )
-                    runStartedAtMs = 0L
-                    runIsScheduled = false
-                    if (state.outcome is RunOutcome.Failed) showMessage((state.outcome as RunOutcome.Failed).message)
-                }
-            }
-        }
+        serviceScope.launch { newEngine.state.collect(::onEngineState) }
+        serviceScope.launch { newChainRunner.state.collect(::onChainState) }
         ContextCompat.registerReceiver(
             this,
             screenOffReceiver,
@@ -117,6 +113,85 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         )
         screenReceiverRegistered = true
         bridge.attach(this)
+    }
+
+    private fun onEngineState(state: RunState) {
+        val inChain = currentRequest is SessionRequest.RunChain
+        overlay?.setRunState(state)
+        if (state is RunState.Active && runStartedAtMs == 0L) runStartedAtMs = System.currentTimeMillis()
+        // Inside a chain, each workflow finishing is not the end of the run: the chain reports that.
+        if (inChain && state is RunState.Finished) return
+        bridge.publishRunState(state)
+        if (state is RunState.Finished && !inChain) {
+            val workflow = workflowForCurrentRequest()
+            val failedStep = state.failedStepIndex?.let { i ->
+                workflow?.steps?.getOrNull(i)?.let { "Step ${i + 1} · ${ActionText.title(it.action)}" }
+            }
+            bridge.emit(
+                BridgeEvent.RunFinished(
+                    workflowId = currentWorkflowId,
+                    outcome = state.outcome,
+                    workflowName = state.workflowName,
+                    startedAtMs = runStartedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                    gestures = state.gesturesPerformed,
+                    cycles = state.cyclesCompleted,
+                    scheduled = runIsScheduled,
+                    failedStep = failedStep,
+                ),
+            )
+            runStartedAtMs = 0L
+            runIsScheduled = false
+            if (state.outcome is RunOutcome.Failed) showMessage((state.outcome as RunOutcome.Failed).message)
+        }
+    }
+
+    private fun onChainState(state: ChainState) {
+        val request = currentRequest as? SessionRequest.RunChain ?: return
+        when (state) {
+            ChainState.Idle -> {
+                shownChainItem = -1
+                overlay?.setChainLabel(null)
+            }
+            is ChainState.Active -> {
+                if (runStartedAtMs == 0L) runStartedAtMs = System.currentTimeMillis()
+                if (state.itemIndex != shownChainItem) {
+                    shownChainItem = state.itemIndex
+                    Chains.resolve(request.chain, request.workflows).getOrNull(state.itemIndex)?.let { overlay?.showRun(it) }
+                }
+                overlay?.setChainLabel(
+                    "Chain ${state.itemIndex + 1}/${state.itemCount}" + if (state.waiting) " · wait" else "",
+                    active = true,
+                    paused = state.paused,
+                )
+                bridge.publishRunState(
+                    RunState.Active(state.chainName, state.paused, state.cycle, state.totalCycles, -1, state.gesturesPerformed),
+                )
+            }
+            is ChainState.Finished -> {
+                shownChainItem = -1
+                overlay?.setChainLabel(null)
+                val finished = RunState.Finished(state.chainName, state.outcome, state.cyclesCompleted, state.gesturesPerformed)
+                overlay?.setRunState(finished)
+                bridge.publishRunState(finished)
+                bridge.emit(
+                    BridgeEvent.RunFinished(
+                        workflowId = null,
+                        outcome = state.outcome,
+                        workflowName = state.chainName,
+                        startedAtMs = runStartedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                        gestures = state.gesturesPerformed,
+                        cycles = state.cyclesCompleted,
+                        scheduled = runIsScheduled,
+                        chain = true,
+                        failedStep = state.failures.lastOrNull()?.let { "Item ${it.itemIndex + 1} · ${it.workflowName}: ${it.reason}" },
+                        skippedFailures = if (request.chain.onFailure == OnFailure.SkipAndContinue) state.failures.size else 0,
+                    ),
+                )
+                runStartedAtMs = 0L
+                runIsScheduled = false
+                if (state.outcome is RunOutcome.Failed) showMessage((state.outcome as RunOutcome.Failed).message)
+            }
+        }
     }
 
     // TapGo does not observe the screen: no event types are requested in the service config.
@@ -139,8 +214,13 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         super.onDestroy()
     }
 
+    private fun stopEverythingRunning(outcome: RunOutcome) {
+        chainRunner?.stop(outcome)
+        engine?.stop(outcome)
+    }
+
     private fun teardown() {
-        engine?.stop(RunOutcome.ServiceDisconnected)
+        stopEverythingRunning(RunOutcome.ServiceDisconnected)
         overlay?.dismiss()
         bridge.publishOverlayVisible(false)
         bridge.detach(this)
@@ -151,6 +231,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         scope?.cancel()
         scope = null
         engine = null
+        chainRunner = null
         dispatcher = null
         overlay = null
     }
@@ -160,10 +241,13 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
     override fun open(request: SessionRequest): Boolean {
         val controller = overlay ?: return false
         val engine = engine ?: return false
-        if (engine.isRunning) engine.stop()
+        stopEverythingRunning(RunOutcome.StoppedByUser)
         engine.clearFinished()
+        chainRunner?.clearFinished()
         currentRequest = request
         currentWorkflowId = null
+        shownChainItem = -1
+        controller.setChainLabel(null)
         when (request) {
             is SessionRequest.Quick -> {
                 controller.showQuick(request.targets)
@@ -172,6 +256,11 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
             is SessionRequest.RunWorkflow -> {
                 currentWorkflowId = request.workflow.id
                 controller.showRun(request.workflow)
+            }
+            is SessionRequest.RunChain -> {
+                val first = Chains.resolve(request.chain, request.workflows).firstOrNull() ?: return false
+                controller.showRun(first)
+                controller.setChainLabel("Chain 1/${request.chain.items.size}")
             }
             is SessionRequest.Pick -> controller.showPick(request.kind, request.points)
             SessionRequest.Record -> controller.showRecord()
@@ -182,7 +271,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
     }
 
     override fun stopAutomation() {
-        engine?.stop(RunOutcome.StoppedByUser)
+        stopEverythingRunning(RunOutcome.StoppedByUser)
     }
 
     override fun closeOverlay() {
@@ -197,7 +286,8 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     override fun startRun(scheduled: Boolean): Boolean {
         val engine = engine ?: return false
-        if (engine.isRunning || workflowForCurrentRequest() == null) return false
+        if (engine.isRunning || chainActive) return false
+        if (currentRequest !is SessionRequest.RunChain && workflowForCurrentRequest() == null) return false
         runIsScheduled = scheduled
         onPlayPause()
         return true
@@ -207,8 +297,17 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     override fun onPlayPause() {
         val engine = engine ?: return
+        val chains = chainRunner ?: return
+        if (chains.isRunning) {
+            chains.togglePause()
+            return
+        }
         if (engine.isRunning) {
             engine.togglePause()
+            return
+        }
+        (currentRequest as? SessionRequest.RunChain)?.let { request ->
+            startChain(request, chains)
             return
         }
         val workflow = workflowForCurrentRequest() ?: run {
@@ -216,7 +315,6 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
             return
         }
         // The chosen max run time, capped by the plan (24 h needs Max).
-        val container = (application as TapGoApplication).container
         val minutes = minOf(
             options()?.maxRunMinutes ?: 60,
             FeatureGate.maxRunMinutes(container.billing.entitlements.value),
@@ -239,12 +337,31 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         }
     }
 
+    private fun startChain(request: SessionRequest.RunChain, chains: ChainRunner) {
+        val minutes = minOf(request.options.maxRunMinutes, FeatureGate.maxRunMinutes(container.billing.entitlements.value))
+        overlay?.lockMarkersForRun()
+        scope?.launch {
+            delay(MARKER_UNLOCK_SETTLE_MS)
+            when (val result = chains.start(request.chain, request.workflows, minutes * 60_000L)) {
+                StartResult.Started, StartResult.AlreadyRunning -> Unit
+                is StartResult.Invalid -> {
+                    overlay?.setRunState(RunState.Idle)
+                    showMessage(result.reasons.firstOrNull() ?: "This chain can't run.")
+                }
+                StartResult.ScreenUnavailable -> {
+                    overlay?.setRunState(RunState.Idle)
+                    showMessage("The screen size could not be read. Try again.")
+                }
+            }
+        }
+    }
+
     override fun onStop() {
-        engine?.stop(RunOutcome.StoppedByUser)
+        stopEverythingRunning(RunOutcome.StoppedByUser)
     }
 
     override fun onClose() {
-        engine?.stop(RunOutcome.StoppedByUser)
+        stopEverythingRunning(RunOutcome.StoppedByUser)
         if (currentRequest is SessionRequest.Pick) {
             onPickCancelled()
             return
@@ -285,7 +402,6 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         val settings = request.settings.copy(intervalMs = next)
         currentRequest = request.copy(settings = settings)
         overlay?.intervalLabel = intervalLabel(next)
-        val container = (application as TapGoApplication).container
         container.appScope.launch { container.settingsRepository.setQuickSettings(settings) }
     }
 
@@ -306,7 +422,8 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         }
         val now = System.currentTimeMillis()
         val name = "Recording " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(now))
-        bridge.emit(BridgeEvent.SaveRecordingRequested(recording.toWorkflow(name, now)))
+        // Opens the editor for review; nothing is saved until the user presses Save there.
+        bridge.emit(BridgeEvent.RecordingFinished(recording.toWorkflow(name, now)))
         closeOverlay()
         returnToApp()
     }
@@ -320,6 +437,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
     private fun options(): RunOptions? = when (val r = currentRequest) {
         is SessionRequest.Quick -> r.options
         is SessionRequest.RunWorkflow -> r.options
+        is SessionRequest.RunChain -> r.options
         else -> null
     }
 

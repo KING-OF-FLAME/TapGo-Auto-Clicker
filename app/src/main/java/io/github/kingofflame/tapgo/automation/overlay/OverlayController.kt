@@ -124,6 +124,15 @@ internal class OverlayController(
     /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
     private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
 
+    /** Chain progress, e.g. "Chain 2/3"; null when not running a chain. */
+    private var chainLabel: String? = null
+    private var chainActive = false
+    private var chainPaused = false
+
+    /** Where the user last dragged the controller, kept while a chain swaps workflows. */
+    private var lastControllerX: Int? = null
+    private var lastControllerY: Int? = null
+
     /** Shown on the speed button in Quick mode, e.g. "0.5s". */
     var intervalLabel: String = ""
         set(value) {
@@ -368,8 +377,28 @@ internal class OverlayController(
         refreshLines()
     }
 
+    /**
+     * Shows chain progress above the step status and keeps Pause/Stop visible between the chain's
+     * workflows. Null clears it.
+     */
+    fun setChainLabel(label: String?, active: Boolean = false, paused: Boolean = false) {
+        chainLabel = label
+        chainActive = label != null && active
+        chainPaused = paused
+        updateHandleTouchability()
+        renderController()
+    }
+
+    /** A run or a chain is in progress (a chain stays busy during its delays between workflows). */
+    private val busy: Boolean get() = running || chainActive
+    private val showPaused: Boolean get() = if (chainActive) chainPaused else paused
+
     fun dismiss() {
         restoreAfterGesture()
+        controllerParams?.let {
+            lastControllerX = it.x
+            lastControllerY = it.y
+        }
         handles.forEach { safeRemove(it.view) }
         handles.clear()
         linesView?.let(::safeRemove)
@@ -459,9 +488,9 @@ internal class OverlayController(
     }
 
     private fun handleTouchable(): Boolean = !lockedForRun && when (mode) {
-        Mode.Quick -> !running
+        Mode.Quick -> !busy
         Mode.Pick -> true
-        Mode.Run -> adjusting && !running
+        Mode.Run -> adjusting && !busy
         Mode.Record -> false
         null -> false
     }
@@ -558,7 +587,7 @@ internal class OverlayController(
 
     /** Run mode: unlock markers for dragging, or lock them again and report the new positions. */
     private fun setAdjusting(on: Boolean) {
-        if (mode != Mode.Run || running || adjusting == on) return
+        if (mode != Mode.Run || busy || adjusting == on) return
         adjusting = on
         statusLine = context.getString(if (on) R.string.overlay_status_adjust else R.string.overlay_status_ready)
         updateHandleTouchability()
@@ -661,8 +690,8 @@ internal class OverlayController(
             touchable = true,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = context.dpInt(8)
-            y = (screen().heightPx * 0.18f).toInt()
+            x = lastControllerX ?: context.dpInt(8)
+            y = lastControllerY ?: (screen().heightPx * 0.18f).toInt()
         }
         if (safeAdd(root, params)) {
             controller = root
@@ -681,7 +710,7 @@ internal class OverlayController(
 
         val stop = { iconButton(R.drawable.ic_overlay_stop, R.string.overlay_stop, danger = true) { listener.onStop() } }
         val playPause = {
-            if (running && !paused) {
+            if (busy && !showPaused) {
                 iconButton(R.drawable.ic_overlay_pause, R.string.overlay_pause) { listener.onPlayPause() }
             } else {
                 iconButton(R.drawable.ic_overlay_play, R.string.overlay_play, primary = true) { listener.onPlayPause() }
@@ -719,7 +748,7 @@ internal class OverlayController(
                 root.addView(close())
             }
             Mode.Run -> if (collapsed) {
-                if (running) root.addView(stop())
+                if (busy) root.addView(stop())
                 root.addView(collapse())
             } else if (adjusting) {
                 root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_adjust_done, primary = true) {
@@ -728,19 +757,19 @@ internal class OverlayController(
             } else {
                 root.addView(playPause())
                 root.addView(stop())
-                if (!running && targets.isNotEmpty()) {
+                if (!busy && targets.isNotEmpty()) {
                     root.addView(iconButton(R.drawable.ic_overlay_move, R.string.overlay_adjust) { setAdjusting(true) })
                 }
                 root.addView(collapse())
                 root.addView(close())
             }
             Mode.Quick -> if (collapsed) {
-                if (running) root.addView(stop())
+                if (busy) root.addView(stop())
                 root.addView(collapse())
             } else {
                 root.addView(playPause())
                 root.addView(stop())
-                if (mode == Mode.Quick && !running) {
+                if (mode == Mode.Quick && !busy) {
                     root.addView(textButton(intervalLabel, context.getString(R.string.overlay_speed, intervalLabel)) {
                         listener.onCycleInterval()
                     })
@@ -761,12 +790,12 @@ internal class OverlayController(
     }
 
     private fun statusView(): TextView = TextView(context).apply {
-        text = statusLine
+        text = chainLabel?.let { "$it\n$statusLine" } ?: statusLine
         setTextColor(context.getColor(R.color.overlay_on_surface))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         gravity = Gravity.CENTER
-        maxLines = 2
+        maxLines = 4
         val pad = context.dpInt(4)
         setPadding(pad, pad, pad, pad)
         minWidth = context.dpInt(48)

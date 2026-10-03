@@ -2,10 +2,13 @@
 
 package io.github.kingofflame.tapgo.feature.schedule
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -56,7 +59,9 @@ import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.schedule.Schedule
 import io.github.kingofflame.tapgo.core.schedule.Schedules
 import io.github.kingofflame.tapgo.schedule.ScheduleAlarms
+import io.github.kingofflame.tapgo.schedule.ScheduleNotifier
 import io.github.kingofflame.tapgo.ui.components.EmptyState
+import io.github.kingofflame.tapgo.ui.components.LockedFeatureScreen
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
 import io.github.kingofflame.tapgo.ui.components.TapGoTopBar
 import io.github.kingofflame.tapgo.ui.theme.Spacing
@@ -79,9 +84,14 @@ fun SchedulesScreen(onBack: () -> Unit, onPlans: () -> Unit) {
         .collectAsStateWithLifecycle(emptyList())
     var adding by remember { mutableStateOf(false) }
     var exactAllowed by remember { mutableStateOf(true) }
+    var notificationsAllowed by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
         exactAllowed = ScheduleAlarms.canUseExact(context)
+        notificationsAllowed = ScheduleNotifier.canPost(context)
         onPauseOrDispose { }
+    }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsAllowed = granted
     }
     // Workflows deleted since a schedule was made can't run; drop their schedules.
     LaunchedEffect(workflows, schedules) {
@@ -104,13 +114,16 @@ fun SchedulesScreen(onBack: () -> Unit, onPlans: () -> Unit) {
         },
     ) { padding ->
         when {
-            !unlocked -> EmptyState(
+            !unlocked -> LockedFeatureScreen(
+                capability = Capability.ScheduledStart,
                 icon = Icons.Rounded.Schedule,
-                title = "Scheduled start is a Pro feature",
-                message = "Pick a saved workflow and a time — once, daily, or on chosen days — and TapGo starts it for you.",
-                actionLabel = "See plans",
-                onAction = onPlans,
+                onUpgrade = onPlans,
                 modifier = Modifier.padding(padding),
+                points = listOf(
+                    "Once, every day, weekdays or chosen days",
+                    "On time when Android allows exact alarms",
+                    "Runs only while your phone is unlocked — skipped runs are logged",
+                ),
             )
             workflows.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.Schedule,
@@ -139,6 +152,16 @@ fun SchedulesScreen(onBack: () -> Unit, onPlans: () -> Unit) {
                                     )
                                 }
                             }) { Text("Allow on-time starts (Alarms & reminders)") }
+                        } else if (!exactAllowed) {
+                            Text(
+                                "Android may start schedules a few minutes late on this phone.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            TextButton(onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                Text("Notify me when a scheduled run is skipped")
+                            }
                         }
                     }
                 }

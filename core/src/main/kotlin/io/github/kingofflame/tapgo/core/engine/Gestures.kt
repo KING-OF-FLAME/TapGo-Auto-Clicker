@@ -52,6 +52,9 @@ enum class DispatchResult {
 
     /** The gesture could not be submitted at all — typically the service is no longer connected. */
     Rejected,
+
+    /** This device can't perform the gesture, e.g. more simultaneous fingers than it supports. */
+    Unsupported,
 }
 
 /** Boundary between the platform-independent engine and the Android AccessibilityService. */
