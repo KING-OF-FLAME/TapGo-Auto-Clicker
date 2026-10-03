@@ -13,6 +13,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import io.github.kingofflame.tapgo.BuildConfig
 import io.github.kingofflame.tapgo.core.billing.EntitlementReconciler
 import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.billing.ProductIds
@@ -69,8 +70,12 @@ class BillingRepository(
 
     private val reconciler = EntitlementReconciler()
 
-    private val _entitlements = MutableStateFlow(Entitlements.Free)
+    private val _entitlements = MutableStateFlow(withDebugUnlock(Entitlements.Free))
     val entitlements: StateFlow<Entitlements> = _entitlements.asStateFlow()
+
+    /** Debug (test APK) builds unlock Pro so every feature can be tried without paying. Never in release. */
+    private fun withDebugUnlock(e: Entitlements): Entitlements =
+        if (BuildConfig.DEBUG_UNLOCK_PRO) e.copy(pro = true) else e
 
     private val _products = MutableStateFlow<Map<String, ProductOffer>>(emptyMap())
     val products: StateFlow<Map<String, ProductOffer>> = _products.asStateFlow()
@@ -91,7 +96,7 @@ class BillingRepository(
     init {
         // Offline-first: show cached entitlements immediately.
         scope.launch {
-            settings.cachedEntitlements.first()?.let { _entitlements.value = it.entitlements }
+            settings.cachedEntitlements.first()?.let { _entitlements.value = withDebugUnlock(it.entitlements) }
         }
     }
 
@@ -226,14 +231,14 @@ class BillingRepository(
             }
         }
         val reconciled = reconciler.onPlayResult(records, clock())
-        _entitlements.value = reconciled.entitlements
+        _entitlements.value = withDebugUnlock(reconciled.entitlements)
         _pending.value = records.any { it.status == PurchaseStatus.Pending }
         reconciled.cache?.let { settings.saveEntitlements(it) }
     }
 
     private suspend fun useCacheOffline() {
         val result = reconciler.onPlayUnavailable(settings.cachedEntitlements.first(), clock())
-        _entitlements.value = result.entitlements
+        _entitlements.value = withDebugUnlock(result.entitlements)
     }
 
     private fun scheduleRetry() {

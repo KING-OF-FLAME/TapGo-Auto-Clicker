@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import io.github.kingofflame.tapgo.MainActivity
 import io.github.kingofflame.tapgo.R
 import io.github.kingofflame.tapgo.TapGoApplication
+import io.github.kingofflame.tapgo.automation.overlay.OverlayAwareDispatcher
 import io.github.kingofflame.tapgo.automation.overlay.OverlayController
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
@@ -63,7 +64,8 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         super.onServiceConnected()
         val serviceScope = MainScope()
         scope = serviceScope
-        val newEngine = WorkflowEngine(AccessibilityGestureDispatcher(this), serviceScope)
+        val dispatcher = OverlayAwareDispatcher(AccessibilityGestureDispatcher(this)) { overlay }
+        val newEngine = WorkflowEngine(dispatcher, serviceScope)
         engine = newEngine
         overlay = OverlayController(this, this)
         serviceScope.launch {

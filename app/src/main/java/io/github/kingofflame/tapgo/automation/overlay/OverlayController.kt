@@ -21,6 +21,7 @@ import android.widget.TextView
 import io.github.kingofflame.tapgo.R
 import io.github.kingofflame.tapgo.automation.PickKind
 import io.github.kingofflame.tapgo.automation.ScreenMetrics
+import io.github.kingofflame.tapgo.core.engine.PixelGesture
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
 import io.github.kingofflame.tapgo.core.engine.ScreenSize
@@ -100,6 +101,15 @@ internal class OverlayController(
     /** Set when Play is pressed so markers stop catching touches before the first gesture lands. */
     private var lockedForRun = false
 
+    /** Run mode: target id for each workflow step index (null for waits, loops and disabled steps). */
+    private var stepTargetIds: List<String?> = emptyList()
+
+    /** Target whose step is executing (or ran last) in the current run, highlighted on screen. */
+    private var activeTargetId: String? = null
+
+    /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
+    private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
+
     /** Shown on the speed button in Quick mode, e.g. "0.5s". */
     var intervalLabel: String = ""
         set(value) {
@@ -128,6 +138,9 @@ internal class OverlayController(
     fun showRun(workflow: Workflow) {
         dismiss()
         mode = Mode.Run
+        stepTargetIds = workflow.steps.map { step ->
+            step.id.takeIf { step.enabled && step.action.isGesture }
+        }
         workflow.steps.forEachIndexed { index, step ->
             if (!step.enabled) return@forEachIndexed
             val n = (index + 1).toString()
@@ -173,12 +186,27 @@ internal class OverlayController(
         val wasRunning = running
         running = state is RunState.Active
         paused = (state as? RunState.Active)?.paused == true
+        if (state is RunState.Active) {
+            targetIdForStep(state.stepIndex)?.let { setActiveTarget(it) }
+        } else {
+            restoreAfterGesture()
+            setActiveTarget(null)
+        }
         statusLine = when (state) {
             RunState.Idle -> context.getString(R.string.overlay_status_ready)
             is RunState.Active -> if (state.paused) {
                 context.getString(R.string.overlay_status_paused)
             } else {
-                context.getString(R.string.overlay_status_running, state.gesturesPerformed)
+                val active = targets.firstOrNull { it.id == activeTargetId }
+                if (active == null) {
+                    context.getString(R.string.overlay_status_running, state.gesturesPerformed)
+                } else {
+                    val (current, total) = when (mode) {
+                        Mode.Run -> (active.label ?: "?") to stepTargetIds.size
+                        else -> (targets.indexOf(active) + 1).toString() to targets.size
+                    }
+                    context.getString(R.string.overlay_status_running_step, current, total, state.gesturesPerformed)
+                }
             }
             is RunState.Finished -> when (state.outcome) {
                 RunOutcome.Completed -> context.getString(R.string.overlay_status_done)
@@ -191,7 +219,79 @@ internal class OverlayController(
         renderController()
     }
 
+    /**
+     * Hides every TapGo window the gesture would pass through, so the target app receives an
+     * un-obscured touch. Many apps (dating, reading, banking) drop touches that arrive under another
+     * window, even a transparent one. A window only stops counting when it is both pass-through and
+     * fully transparent. Returns true if anything was hidden; the caller must give the system a frame
+     * to apply it before dispatching, then call [restoreAfterGesture].
+     */
+    fun hideFor(gesture: PixelGesture): Boolean {
+        restoreAfterGesture()
+        if (mode == null) return false
+        val path = when (gesture) {
+            is PixelGesture.Press -> listOf(gesture.x to gesture.y, gesture.x to gesture.y)
+            is PixelGesture.DoublePress -> listOf(gesture.x to gesture.y, gesture.x to gesture.y)
+            is PixelGesture.Stroke -> listOf(gesture.startX to gesture.startY, gesture.endX to gesture.endY)
+        }
+        val (x1, y1) = path[0]
+        val (x2, y2) = path[1]
+        linesView?.let { view -> linesParams?.let { hide(view, it) } }
+        handles.forEach { h ->
+            val left = h.params.x.toFloat()
+            val top = h.params.y.toFloat()
+            if (segmentHitsRect(x1, y1, x2, y2, left, top, left + markerSize, top + markerSize)) hide(h.view, h.params)
+        }
+        val panel = controller
+        val panelParams = controllerParams
+        if (panel != null && panelParams != null) {
+            val w = panel.width.toFloat()
+            val h = panel.height.toFloat()
+            // Gravity END: x is measured from the right edge.
+            val left = screen().widthPx - panelParams.x - w
+            val top = panelParams.y.toFloat()
+            if (segmentHitsRect(x1, y1, x2, y2, left, top, left + w, top + h)) hide(panel, panelParams)
+        }
+        return hiddenForGesture.isNotEmpty()
+    }
+
+    /** Brings back the windows hidden by [hideFor]. Safe to call at any time. */
+    fun restoreAfterGesture() {
+        hiddenForGesture.forEach { (view, params, flags) ->
+            params.alpha = 1f
+            params.flags = flags
+            safeUpdate(view, params)
+        }
+        hiddenForGesture.clear()
+    }
+
+    private fun hide(view: View, params: WindowManager.LayoutParams) {
+        if (!view.isAttachedToWindow) return
+        hiddenForGesture += Triple(view, params, params.flags)
+        params.alpha = 0f
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        safeUpdate(view, params)
+    }
+
+    private fun targetIdForStep(stepIndex: Int): String? {
+        if (stepIndex < 0) return null
+        return when (mode) {
+            Mode.Run -> stepTargetIds.getOrNull(stepIndex)
+            // Quick sessions are built as [gesture, wait] per target, in target order.
+            Mode.Quick -> targets.getOrNull(stepIndex / 2)?.takeIf { it.enabled }?.id
+            else -> null
+        }
+    }
+
+    private fun setActiveTarget(id: String?) {
+        if (activeTargetId == id) return
+        activeTargetId = id
+        handles.forEach { it.view.active = it.target.id == id }
+        refreshLines()
+    }
+
     fun dismiss() {
+        restoreAfterGesture()
         handles.forEach { safeRemove(it.view) }
         handles.clear()
         linesView?.let(::safeRemove)
@@ -199,6 +299,8 @@ internal class OverlayController(
         controller?.let(::safeRemove)
         controller = null
         targets.clear()
+        stepTargetIds = emptyList()
+        activeTargetId = null
         mode = null
         collapsed = false
         adjusting = false
@@ -306,6 +408,7 @@ internal class OverlayController(
             val accent = context.getColor(if (target.swipe) R.color.overlay_swipe else R.color.overlay_accent)
             val view = TargetMarkerView(context, label, accent).apply {
                 markerEnabled = target.enabled
+                active = target.id == activeTargetId
                 passive = !handleTouchable()
                 contentDescription = context.getString(R.string.overlay_target, number)
             }
@@ -419,6 +522,7 @@ internal class OverlayController(
                 size.toPixelX(it.points[0].x), size.toPixelY(it.points[0].y),
                 size.toPixelX(it.points[1].x), size.toPixelY(it.points[1].y),
                 it.enabled,
+                active = it.id == activeTargetId,
             )
         }
     }
@@ -566,7 +670,7 @@ internal class OverlayController(
         val pad = context.dpInt(4)
         setPadding(pad, pad, pad, pad)
         minWidth = context.dpInt(48)
-        maxWidth = context.dpInt(72)
+        maxWidth = context.dpInt(84)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -671,4 +775,31 @@ internal class OverlayController(
         background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), bg, mask)
         setOnClickListener { onClick() }
     }
+}
+
+/** True if the segment (x1,y1)-(x2,y2) touches the rectangle, with a few pixels of slack. */
+internal fun segmentHitsRect(
+    x1: Float,
+    y1: Float,
+    x2: Float,
+    y2: Float,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    slack: Float = 4f,
+): Boolean {
+    val l = left - slack
+    val t = top - slack
+    val r = right + slack
+    val b = bottom + slack
+    val length = kotlin.math.hypot(x2 - x1, y2 - y1)
+    val samples = (length / 4f).toInt().coerceAtLeast(1)
+    for (i in 0..samples) {
+        val f = i.toFloat() / samples
+        val x = x1 + (x2 - x1) * f
+        val y = y1 + (y2 - y1) * f
+        if (x in l..r && y in t..b) return true
+    }
+    return false
 }
