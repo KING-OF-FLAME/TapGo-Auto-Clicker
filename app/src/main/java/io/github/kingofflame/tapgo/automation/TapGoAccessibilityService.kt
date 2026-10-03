@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import io.github.kingofflame.tapgo.MainActivity
 import io.github.kingofflame.tapgo.R
@@ -415,7 +416,9 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         }
     }
 
-    override fun onSaveRecording(recording: Recording) {
+    override fun onSaveRecording(recording: Recording) = deliverRecording(recording, openApp = true)
+
+    private fun deliverRecording(recording: Recording, openApp: Boolean) {
         if (recording.gestureCount == 0) {
             showMessage("Nothing recorded yet. Tap or swipe on the screen first.")
             return
@@ -425,8 +428,19 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         // Opens the editor for review; nothing is saved until the user presses Save there.
         bridge.emit(BridgeEvent.RecordingFinished(recording.toWorkflow(name, now)))
         closeOverlay()
-        returnToApp()
+        if (openApp) returnToApp()
     }
+
+    /** Instrumented tests press ✓ on the Watch Me controls without automating overlay windows. */
+    @VisibleForTesting
+    internal fun finishRecordingForTest(): Boolean {
+        val recording = overlay?.currentRecording() ?: return false
+        deliverRecording(recording, openApp = false)
+        return true
+    }
+
+    @VisibleForTesting
+    internal val isChainRunningForTest: Boolean get() = chainActive
 
     private fun intervalLabel(ms: Long): String = when {
         ms < 1_000 -> "${ms}ms"

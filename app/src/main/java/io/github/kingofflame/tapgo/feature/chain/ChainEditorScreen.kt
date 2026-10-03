@@ -387,8 +387,9 @@ private fun ItemCard(
                     onCheckedChange = { on -> onChange(item.copy(repeatTimes = if (on) 1 else null)) },
                 )
             }
-            if (item.repeatTimes != null) {
-                Stepper("Run it", item.repeatTimes, 1..Chains.MAX_ITEM_REPEAT, suffix = "×") { onChange(item.copy(repeatTimes = it)) }
+            val ownRepeat = item.repeatTimes
+            if (ownRepeat != null) {
+                Stepper("Run it", ownRepeat, 1..Chains.MAX_ITEM_REPEAT, suffix = "×") { onChange(item.copy(repeatTimes = it)) }
             } else {
                 Text(
                     "Uses its own setting: ${WorkflowText.repeat(workflow.repeat)}",

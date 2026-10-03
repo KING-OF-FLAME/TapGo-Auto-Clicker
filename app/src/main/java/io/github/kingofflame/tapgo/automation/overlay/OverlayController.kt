@@ -257,6 +257,9 @@ internal class OverlayController(
         listener.onMessage(context.getString(R.string.overlay_record_hint))
     }
 
+    /** The Watch Me recording in progress, if any (used by the ✓ button and instrumented tests). */
+    fun currentRecording(): Recording? = recording
+
     fun currentQuickTargets(): List<QuickTarget> = targets.map {
         if (it.swipe) {
             QuickTarget.SwipeTarget(it.id, it.points[0], it.points[1], it.enabled)
