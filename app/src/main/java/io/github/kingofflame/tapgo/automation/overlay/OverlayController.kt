@@ -70,6 +70,8 @@ internal class OverlayController(
         val label: String? = null,
         /** Scroll handles move together: the scroll keeps its direction and distance. */
         val scroll: Boolean = false,
+        /** Multi-finger tap: every point is its own finger, numbered on the marker. */
+        val multi: Boolean = false,
     )
 
     private class Handle(
@@ -148,6 +150,7 @@ internal class OverlayController(
                 is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
                 is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
                 is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.MultiTap -> targets += Target(step.id, false, a.points.toMutableList(), true, n, multi = true)
                 is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true, n)
                 is Action.Scroll -> a.path().let { (start, end) ->
                     targets += Target(step.id, true, mutableListOf(start, end), true, n, scroll = true)
@@ -164,12 +167,13 @@ internal class OverlayController(
         mode = Mode.Pick
         val initial = when (kind) {
             PickKind.Point -> listOf(points.firstOrNull() ?: NormalizedPoint.Center)
+            PickKind.Multi -> points.ifEmpty { listOf(NormalizedPoint(0.4f, 0.5f), NormalizedPoint(0.6f, 0.5f)) }
             PickKind.Swipe -> listOf(
                 points.getOrNull(0) ?: NormalizedPoint(0.5f, 0.7f),
                 points.getOrNull(1) ?: NormalizedPoint(0.5f, 0.3f),
             )
         }
-        targets += Target(newId(), kind == PickKind.Swipe, initial.toMutableList(), true)
+        targets += Target(newId(), kind == PickKind.Swipe, initial.toMutableList(), true, multi = kind == PickKind.Multi)
         statusLine = context.getString(R.string.overlay_status_pick)
         attachAll()
     }
@@ -229,18 +233,21 @@ internal class OverlayController(
     fun hideFor(gesture: PixelGesture): Boolean {
         restoreAfterGesture()
         if (mode == null) return false
-        val path = when (gesture) {
-            is PixelGesture.Press -> listOf(gesture.x to gesture.y, gesture.x to gesture.y)
-            is PixelGesture.DoublePress -> listOf(gesture.x to gesture.y, gesture.x to gesture.y)
-            is PixelGesture.Stroke -> listOf(gesture.startX to gesture.startY, gesture.endX to gesture.endY)
+        // Each finger's path as a segment; a press is a zero-length segment.
+        val segments: List<FloatArray> = when (gesture) {
+            is PixelGesture.Press -> listOf(floatArrayOf(gesture.x, gesture.y, gesture.x, gesture.y))
+            is PixelGesture.DoublePress -> listOf(floatArrayOf(gesture.x, gesture.y, gesture.x, gesture.y))
+            is PixelGesture.MultiPress -> gesture.points.map { (x, y) -> floatArrayOf(x, y, x, y) }
+            is PixelGesture.Stroke -> listOf(floatArrayOf(gesture.startX, gesture.startY, gesture.endX, gesture.endY))
         }
-        val (x1, y1) = path[0]
-        val (x2, y2) = path[1]
+        fun hits(left: Float, top: Float, right: Float, bottom: Float) = segments.any { (x1, y1, x2, y2) ->
+            segmentHitsRect(x1, y1, x2, y2, left, top, right, bottom)
+        }
         linesView?.let { view -> linesParams?.let { hide(view, it) } }
         handles.forEach { h ->
             val left = h.params.x.toFloat()
             val top = h.params.y.toFloat()
-            if (segmentHitsRect(x1, y1, x2, y2, left, top, left + markerSize, top + markerSize)) hide(h.view, h.params)
+            if (hits(left, top, left + markerSize, top + markerSize)) hide(h.view, h.params)
         }
         val panel = controller
         val panelParams = controllerParams
@@ -250,7 +257,7 @@ internal class OverlayController(
             // Gravity END: x is measured from the right edge.
             val left = screen().widthPx - panelParams.x - w
             val top = panelParams.y.toFloat()
-            if (segmentHitsRect(x1, y1, x2, y2, left, top, left + w, top + h)) hide(panel, panelParams)
+            if (hits(left, top, left + w, top + h)) hide(panel, panelParams)
         }
         return hiddenForGesture.isNotEmpty()
     }
@@ -401,6 +408,8 @@ internal class OverlayController(
         val base = target.label ?: number.toString()
         target.points.forEachIndexed { index, point ->
             val label = when {
+                // Pick mode numbers each finger; Run mode shows the step number on every finger.
+                target.multi -> if (target.label == null) "${index + 1}" else base
                 !target.swipe -> base
                 index == 0 -> base
                 else -> "$base›"

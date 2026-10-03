@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class RunOptions(val maxRunMinutes: Int, val stopOnScreenOff: Boolean)
 
-enum class PickKind { Point, Swipe }
+/** [Multi]: one marker per point, any number of points (multi-finger tap). */
+enum class PickKind { Point, Swipe, Multi }
 
 /** What the user asked the floating controls to do. Every session is started explicitly by the user. */
 sealed interface SessionRequest {

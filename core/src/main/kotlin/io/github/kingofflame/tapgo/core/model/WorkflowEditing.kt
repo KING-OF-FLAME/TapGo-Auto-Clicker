@@ -60,6 +60,7 @@ object WorkflowEditing {
                 is Action.Tap -> step.id to listOf(a.point)
                 is Action.DoubleTap -> step.id to listOf(a.point)
                 is Action.LongPress -> step.id to listOf(a.point)
+                is Action.MultiTap -> step.id to a.points
                 is Action.Swipe -> step.id to listOf(a.start, a.end)
                 is Action.Scroll -> a.path().let { (start, end) -> step.id to listOf(start, end) }
                 is Action.Wait, is Action.Loop -> null
@@ -79,6 +80,7 @@ object WorkflowEditing {
                     is Action.Tap -> a.copy(point = p[0])
                     is Action.DoubleTap -> a.copy(point = p[0])
                     is Action.LongPress -> a.copy(point = p[0])
+                    is Action.MultiTap -> if (p.size == a.points.size) a.copy(points = p) else a
                     is Action.Swipe -> if (p.size >= 2) a.copy(start = p[0], end = p[1]) else a
                     is Action.Scroll -> a.copy(
                         anchor = if (p.size >= 2) {
@@ -92,6 +94,10 @@ object WorkflowEditing {
                 step.copy(action = action)
             },
         )
+
+    /** Keeps the first [count] points and adds staggered new ones when growing. */
+    fun resizePoints(points: List<NormalizedPoint>, count: Int): List<NormalizedPoint> =
+        if (count <= points.size) points.take(count) else points + (points.size until count).map(::staggeredPoint)
 
     /** Spread-out default position for the [n]th new step so markers don't pile up in the centre. */
     fun staggeredPoint(n: Int): NormalizedPoint =

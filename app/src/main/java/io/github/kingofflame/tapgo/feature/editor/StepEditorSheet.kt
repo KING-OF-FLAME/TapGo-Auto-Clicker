@@ -39,6 +39,7 @@ import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.ScrollDirection
 import io.github.kingofflame.tapgo.core.model.Step
+import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import io.github.kingofflame.tapgo.ui.ActionText
 import io.github.kingofflame.tapgo.ui.theme.Spacing
 import kotlin.math.ln
@@ -79,6 +80,20 @@ fun StepEditorSheet(
                     LabeledSlider("Tap length", a.durationMs, Limits.MIN_TAP_DURATION_MS..300L) { onChange(a.copy(durationMs = it)) }
                     LabeledSlider("Gap between taps", a.gapMs, Limits.MIN_DOUBLE_TAP_GAP_MS..Limits.MAX_DOUBLE_TAP_GAP_MS) {
                         onChange(a.copy(gapMs = it))
+                    }
+                }
+                is Action.MultiTap -> {
+                    Stepper("Fingers", a.points.size, Limits.MIN_MULTI_TAP_POINTS..Limits.MAX_MULTI_TAP_POINTS) { count ->
+                        onChange(a.copy(points = WorkflowEditing.resizePoints(a.points, count)))
+                    }
+                    Text(
+                        "All fingers touch the screen at the same moment. Use “Place on screen” to drag each one.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    PlaceButton(onPlaceOnScreen)
+                    LabeledSlider("Tap length", a.durationMs, Limits.MIN_TAP_DURATION_MS..Limits.MAX_TAP_DURATION_MS) {
+                        onChange(a.copy(durationMs = it))
                     }
                 }
                 is Action.LongPress -> {

@@ -66,6 +66,7 @@ object ExecutionPlan {
                     is Action.Wait -> a.durationMs
                     is Action.Tap -> a.durationMs + minGapMs
                     is Action.LongPress -> a.durationMs + minGapMs
+                    is Action.MultiTap -> a.durationMs + minGapMs
                     is Action.DoubleTap -> a.durationMs * 2 + a.gapMs + minGapMs
                     is Action.Swipe -> a.durationMs + minGapMs
                     is Action.Scroll -> a.durationMs + minGapMs

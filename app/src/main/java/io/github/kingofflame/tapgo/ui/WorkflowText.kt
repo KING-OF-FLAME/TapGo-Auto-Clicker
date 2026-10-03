@@ -1,6 +1,7 @@
 package io.github.kingofflame.tapgo.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BackHand
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.LooksTwo
 import androidx.compose.material.icons.rounded.PanTool
@@ -24,6 +25,7 @@ object ActionText {
         is Action.Swipe -> "Swipe"
         is Action.Scroll -> "Scroll"
         is Action.LongPress -> "Hold"
+        is Action.MultiTap -> "Multi-finger tap"
         is Action.Wait -> "Wait"
         is Action.Loop -> "Loop section"
     }
@@ -34,6 +36,7 @@ object ActionText {
         is Action.Swipe -> Icons.Rounded.Swipe
         is Action.Scroll -> Icons.Rounded.SwapVert
         is Action.LongPress -> Icons.Rounded.PanTool
+        is Action.MultiTap -> Icons.Rounded.BackHand
         is Action.Wait -> Icons.Rounded.HourglassTop
         is Action.Loop -> Icons.Rounded.Repeat
     }
@@ -43,6 +46,7 @@ object ActionText {
         is Action.DoubleTap -> "${point(action.point)} · gap ${ms(action.gapMs)}"
         is Action.Swipe -> "${point(action.start)} → ${point(action.end)} · ${ms(action.durationMs)}"
         is Action.LongPress -> "${point(action.point)} · hold ${ms(action.durationMs)}"
+        is Action.MultiTap -> "${plural(action.points.size, "finger")} together · ${ms(action.durationMs)}"
         is Action.Scroll -> "${direction(action.direction)} · ${(action.distance * 100).roundToInt()}% of screen · ${ms(action.durationMs)}"
         is Action.Wait -> ms(action.durationMs)
         is Action.Loop -> "Repeat the ${plural(action.span, "step")} above × ${action.times}"

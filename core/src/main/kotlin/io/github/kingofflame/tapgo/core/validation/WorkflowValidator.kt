@@ -21,6 +21,7 @@ data class ValidationIssue(val stepIndex: Int?, val code: Code, val message: Str
         REPEAT_OUT_OF_RANGE,
         CYCLE_DELAY_OUT_OF_RANGE,
         DUPLICATE_STEP_ID,
+        MULTI_TAP_POINTS,
     }
 }
 
@@ -132,6 +133,16 @@ object WorkflowValidator {
                     Limits.MIN_SWIPE_DURATION_MS..Limits.MAX_SWIPE_DURATION_MS,
                     "Swipe duration",
                 )
+            }
+            is Action.MultiTap -> {
+                if (action.points.size !in Limits.MIN_MULTI_TAP_POINTS..Limits.MAX_MULTI_TAP_POINTS) {
+                    issues += ValidationIssue(
+                        index, ValidationIssue.Code.MULTI_TAP_POINTS,
+                        "A multi-finger tap uses ${Limits.MIN_MULTI_TAP_POINTS}–${Limits.MAX_MULTI_TAP_POINTS} fingers.",
+                    )
+                }
+                point(action.points.all { it.isInBounds })
+                duration(action.durationMs, Limits.MIN_TAP_DURATION_MS..Limits.MAX_TAP_DURATION_MS, "Tap duration")
             }
             is Action.LongPress -> {
                 point(action.point.isInBounds)

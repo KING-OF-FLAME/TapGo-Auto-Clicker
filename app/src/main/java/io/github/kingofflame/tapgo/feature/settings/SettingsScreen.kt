@@ -154,8 +154,8 @@ fun SettingsScreen(nav: NavController) {
 
             SectionHeader("TapGo")
             SettingRow(
-                title = if (entitlements.pro) "TapGo Pro · active" else "TapGo Pro",
-                subtitle = if (entitlements.pro) "Thank you for your support" else "Unlimited workflows, loops, no ads",
+                title = if (entitlements.plus) "TapGo ${entitlements.tier.name} · active" else "TapGo plans",
+                subtitle = if (entitlements.max) "Thank you for your support" else "Plus, Pro and Max: monthly, yearly or lifetime",
                 icon = Icons.Rounded.WorkspacePremium,
                 onClick = { nav.navigate(Routes.PRO) },
             )

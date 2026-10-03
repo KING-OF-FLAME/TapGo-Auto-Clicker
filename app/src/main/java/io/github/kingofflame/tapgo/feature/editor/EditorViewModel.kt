@@ -7,6 +7,7 @@ import io.github.kingofflame.tapgo.AppContainer
 import io.github.kingofflame.tapgo.automation.BridgeEvent
 import io.github.kingofflame.tapgo.automation.PickKind
 import io.github.kingofflame.tapgo.automation.SessionRequest
+import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.codec.WorkflowCodec
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Action
@@ -30,7 +31,7 @@ data class EditorState(
     val draft: Workflow = EditorViewModel.newDraft(),
     val dirty: Boolean = false,
     val issues: List<ValidationIssue> = emptyList(),
-    val pro: Boolean = false,
+    val entitlements: Entitlements = Entitlements.Free,
 )
 
 sealed interface EditorEvent {
@@ -68,11 +69,11 @@ class EditorViewModel(
                 draft = draft,
                 dirty = restored != null && restored != stored,
                 issues = WorkflowValidator.validate(draft),
-                pro = container.billing.entitlements.value.pro,
+                entitlements = container.billing.entitlements.value,
             )
         }
         viewModelScope.launch {
-            container.billing.entitlements.collect { e -> _state.update { it.copy(pro = e.pro) } }
+            container.billing.entitlements.collect { e -> _state.update { it.copy(entitlements = e) } }
         }
         viewModelScope.launch {
             // Positions dragged on the floating overlay flow back into the open draft.
@@ -153,6 +154,7 @@ class EditorViewModel(
             is Action.Tap -> PickKind.Point to listOf(a.point)
             is Action.DoubleTap -> PickKind.Point to listOf(a.point)
             is Action.LongPress -> PickKind.Point to listOf(a.point)
+            is Action.MultiTap -> PickKind.Multi to a.points
             is Action.Swipe -> PickKind.Swipe to listOf(a.start, a.end)
             is Action.Scroll -> PickKind.Point to listOf(a.anchor)
             else -> return null
@@ -172,6 +174,7 @@ class EditorViewModel(
             is Action.Tap -> a.copy(point = points[0].clamped())
             is Action.DoubleTap -> a.copy(point = points[0].clamped())
             is Action.LongPress -> a.copy(point = points[0].clamped())
+            is Action.MultiTap -> if (points.size == a.points.size) a.copy(points = points.map { it.clamped() }) else a
             is Action.Swipe -> if (points.size >= 2) a.copy(start = points[0].clamped(), end = points[1].clamped()) else a
             is Action.Scroll -> a.copy(anchor = points[0].clamped())
             else -> a

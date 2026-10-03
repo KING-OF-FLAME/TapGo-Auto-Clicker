@@ -117,7 +117,7 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
         when (val e = event) {
             EditorEvent.Saved -> snackbar.showSnackbar("Workflow saved.")
             EditorEvent.LimitReached -> proMessage =
-                "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} saved workflows. Pro unlocks unlimited workflows."
+                "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} saved workflows. Plus and higher unlock unlimited workflows."
             is EditorEvent.Message -> snackbar.showSnackbar(e.text)
             null -> Unit
         }
@@ -176,7 +176,10 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             onDuplicate = vm::duplicate,
             onDelete = vm::delete,
             onAdd = { action ->
-                if (!vm.add(action)) proMessage = "${ActionText.title(action)} is a Pro step."
+                if (!vm.add(action)) {
+                    val plan = FeatureGate.featureFor(action)?.tier?.name ?: "Pro"
+                    proMessage = "${ActionText.title(action)} needs TapGo $plan or higher."
+                }
             },
             onEnableAll = vm::enableAll,
             defaultLoop = vm::defaultLoop,
@@ -298,7 +301,7 @@ private fun EditorContent(
                 step = step,
                 count = steps.size,
                 hasIssue = state.issues.any { it.stepIndex == index },
-                locked = !state.pro && FeatureGate.isProAction(step.action),
+                locked = !FeatureGate.canUseAction(state.entitlements, step.action),
                 onClick = { onEdit(index) },
                 onToggle = { onToggle(index) },
                 onMoveUp = { onMoveUp(index) },
@@ -312,22 +315,26 @@ private fun EditorContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 // Each new step starts at a different spot so markers don't stack on top of each other.
                 val center = WorkflowEditing.staggeredPoint(steps.size)
-                val options: List<Pair<Action, Boolean>> = listOf(
-                    Action.Tap(center) to false,
-                    Action.Swipe(NormalizedPoint(center.x, 0.7f), NormalizedPoint(center.x, 0.3f)) to false,
-                    Action.Scroll(anchor = NormalizedPoint(center.x, 0.5f)) to false,
-                    Action.LongPress(center) to false,
-                    Action.Wait(1_000) to false,
-                    Action.DoubleTap(center) to true,
-                    defaultLoop() to true,
+                val options: List<Action> = listOf(
+                    Action.Tap(center),
+                    Action.Swipe(NormalizedPoint(center.x, 0.7f), NormalizedPoint(center.x, 0.3f)),
+                    Action.Scroll(anchor = NormalizedPoint(center.x, 0.5f)),
+                    Action.LongPress(center),
+                    Action.Wait(1_000),
+                    Action.DoubleTap(center),
+                    Action.MultiTap(listOf(NormalizedPoint(0.35f, center.y), NormalizedPoint(0.65f, center.y))),
+                    defaultLoop(),
                 )
-                options.forEach { (action, pro) ->
+                options.forEach { action ->
+                    val requiredPlan = FeatureGate.featureFor(action)
+                        ?.takeUnless { FeatureGate.has(state.entitlements, it) }
+                        ?.tier?.name
                     AssistChip(
                         onClick = { onAdd(action) },
                         label = { Text(ActionText.title(action)) },
                         leadingIcon = { Icon(ActionText.icon(action), null, Modifier.size(AssistChipDefaults.IconSize)) },
-                        trailingIcon = if (pro && !state.pro) {
-                            { Icon(Icons.Rounded.WorkspacePremium, "Pro", Modifier.size(AssistChipDefaults.IconSize)) }
+                        trailingIcon = if (requiredPlan != null) {
+                            { Icon(Icons.Rounded.WorkspacePremium, requiredPlan, Modifier.size(AssistChipDefaults.IconSize)) }
                         } else {
                             null
                         },

@@ -87,7 +87,7 @@ fun HomeScreen(nav: NavController) {
     HomeContent(
         ready = settings.disclosureAccepted && serviceEnabled && connected,
         consentGiven = settings.disclosureAccepted,
-        pro = entitlements.pro,
+        pro = entitlements.plus,
         runState = runState,
         recent = workflows.take(3),
         onQuick = { nav.navigate(Routes.QUICK) },

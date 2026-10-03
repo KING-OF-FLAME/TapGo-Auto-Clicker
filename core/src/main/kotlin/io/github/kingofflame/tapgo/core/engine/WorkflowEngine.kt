@@ -239,6 +239,10 @@ object GestureMapper {
         is Action.LongPress -> PixelGesture.Press(
             size.toPixelX(action.point.x), size.toPixelY(action.point.y), action.durationMs,
         )
+        is Action.MultiTap -> PixelGesture.MultiPress(
+            action.points.map { size.toPixelX(it.x) to size.toPixelY(it.y) },
+            action.durationMs,
+        )
         is Action.DoubleTap -> PixelGesture.DoublePress(
             size.toPixelX(action.point.x), size.toPixelY(action.point.y), action.durationMs, action.gapMs,
         )

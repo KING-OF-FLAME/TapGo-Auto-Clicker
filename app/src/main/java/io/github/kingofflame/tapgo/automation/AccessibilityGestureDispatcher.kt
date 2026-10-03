@@ -58,6 +58,9 @@ class AccessibilityGestureDispatcher(private val service: AccessibilityService) 
                     ),
                 )
             }
+            is PixelGesture.MultiPress -> gesture.points.forEach { (x, y) ->
+                builder.addStroke(GestureDescription.StrokeDescription(point(x, y), 0, gesture.durationMs))
+            }
             is PixelGesture.Stroke -> {
                 val path = Path().apply {
                     moveTo(gesture.startX, gesture.startY)

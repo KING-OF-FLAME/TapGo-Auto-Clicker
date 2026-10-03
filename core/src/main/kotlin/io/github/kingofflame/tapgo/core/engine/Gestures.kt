@@ -27,6 +27,11 @@ sealed interface PixelGesture {
         override val totalDurationMs: Long get() = durationMs * 2 + gapMs
     }
 
+    /** Several fingers pressing at the same time for [durationMs]. */
+    data class MultiPress(val points: List<Pair<Float, Float>>, val durationMs: Long) : PixelGesture {
+        override val totalDurationMs: Long get() = durationMs
+    }
+
     data class Stroke(
         val startX: Float,
         val startY: Float,

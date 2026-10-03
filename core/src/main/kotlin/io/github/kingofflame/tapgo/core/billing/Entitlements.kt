@@ -1,23 +1,92 @@
 package io.github.kingofflame.tapgo.core.billing
 
+/**
+ * Google Play product ids. Prices live in Play Console, never in code.
+ *
+ * Subscriptions ([PLUS_SUB], [PRO_SUB], [MAX_SUB]) each have two base plans, [BASE_PLAN_MONTHLY] and
+ * [BASE_PLAN_YEARLY]. Lifetime unlocks and Remove Ads are one-time products; [AD_PASS_7_DAYS] is a
+ * consumable that can be bought again whenever it runs out.
+ */
 object ProductIds {
     const val REMOVE_ADS_LIFETIME = "remove_ads_lifetime"
-    const val PRO_LIFETIME = "pro_lifetime"
+    const val AD_PASS_7_DAYS = "remove_ads_7days"
 
-    val all: List<String> = listOf(REMOVE_ADS_LIFETIME, PRO_LIFETIME)
+    const val PLUS_LIFETIME = "plus_lifetime"
+    const val PRO_LIFETIME = "pro_lifetime"
+    const val MAX_LIFETIME = "max_lifetime"
+
+    const val PLUS_SUB = "plus_sub"
+    const val PRO_SUB = "pro_sub"
+    const val MAX_SUB = "max_sub"
+
+    const val BASE_PLAN_MONTHLY = "monthly"
+    const val BASE_PLAN_YEARLY = "yearly"
+
+    /** One-time products (Play type INAPP). */
+    val inApp: List<String> = listOf(REMOVE_ADS_LIFETIME, AD_PASS_7_DAYS, PLUS_LIFETIME, PRO_LIFETIME, MAX_LIFETIME)
+
+    /** Subscription products (Play type SUBS). */
+    val subscriptions: List<String> = listOf(PLUS_SUB, PRO_SUB, MAX_SUB)
+
+    /** Consumed right after purchase so they can be bought again. */
+    val consumables: Set<String> = setOf(AD_PASS_7_DAYS)
+
+    val all: List<String> = inApp + subscriptions
+
+    /** The plan a product unlocks, or null for ad-only products. */
+    fun tierOf(productId: String): Tier? = when (productId) {
+        PLUS_LIFETIME, PLUS_SUB -> Tier.Plus
+        PRO_LIFETIME, PRO_SUB -> Tier.Pro
+        MAX_LIFETIME, MAX_SUB -> Tier.Max
+        else -> null
+    }
+
+    fun lifetimeFor(tier: Tier): String? = when (tier) {
+        Tier.Free -> null
+        Tier.Plus -> PLUS_LIFETIME
+        Tier.Pro -> PRO_LIFETIME
+        Tier.Max -> MAX_LIFETIME
+    }
+
+    fun subscriptionFor(tier: Tier): String? = when (tier) {
+        Tier.Free -> null
+        Tier.Plus -> PLUS_SUB
+        Tier.Pro -> PRO_SUB
+        Tier.Max -> MAX_SUB
+    }
 }
 
-/** What the user has unlocked. Pro always implies ad-free; Remove Ads does not unlock Pro features. */
+/** Plans in ascending order: every plan includes everything below it. */
+enum class Tier { Free, Plus, Pro, Max }
+
+/** How long one ad pass removes ads for. */
+const val AD_PASS_DURATION_MS: Long = 7L * 24 * 60 * 60 * 1000
+
+/**
+ * What the user has unlocked. Any paid plan implies ad-free; Remove Ads and the 7-day pass only
+ * remove ads.
+ */
 data class Entitlements(
-    val pro: Boolean = false,
+    val tier: Tier = Tier.Free,
     val removeAds: Boolean = false,
+    /** End of the current 7-day ad pass (epoch ms), or 0. */
+    val adPassUntilMs: Long = 0,
 ) {
-    val adFree: Boolean get() = pro || removeAds
+    val plus: Boolean get() = tier >= Tier.Plus
+    val pro: Boolean get() = tier >= Tier.Pro
+    val max: Boolean get() = tier >= Tier.Max
+
+    fun adPassActive(nowMs: Long = System.currentTimeMillis()): Boolean = adPassUntilMs > nowMs
+
+    val adFree: Boolean get() = plus || removeAds || adPassActive()
 
     companion object {
         val Free = Entitlements()
     }
 }
+
+/** Extends an ad pass by [AD_PASS_DURATION_MS], stacking onto any time left. */
+fun extendAdPass(currentUntilMs: Long, nowMs: Long): Long = maxOf(currentUntilMs, nowMs) + AD_PASS_DURATION_MS
 
 enum class PurchaseStatus { Purchased, Pending, Unknown }
 
@@ -37,7 +106,7 @@ object EntitlementResolver {
             .flatMap { it.productIds }
             .toSet()
         return Entitlements(
-            pro = ProductIds.PRO_LIFETIME in owned,
+            tier = owned.mapNotNull(ProductIds::tierOf).maxOrNull() ?: Tier.Free,
             removeAds = ProductIds.REMOVE_ADS_LIFETIME in owned,
         )
     }

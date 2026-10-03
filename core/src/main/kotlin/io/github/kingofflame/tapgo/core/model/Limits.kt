@@ -21,6 +21,10 @@ object Limits {
     const val MIN_SWIPE_DURATION_MS = 50L
     const val MAX_SWIPE_DURATION_MS = 5_000L
 
+    /** Fingers in one multi-finger tap. Android allows up to 10 strokes; 5 keeps it practical. */
+    const val MIN_MULTI_TAP_POINTS = 2
+    const val MAX_MULTI_TAP_POINTS = 5
+
     const val DEFAULT_LONG_PRESS_MS = 800L
     const val MIN_LONG_PRESS_MS = 300L
     const val MAX_LONG_PRESS_MS = 10_000L

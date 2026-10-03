@@ -1,6 +1,7 @@
 package io.github.kingofflame.tapgo.core
 
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.billing.Tier
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.gate.FeatureGate.ProFeature
 import io.github.kingofflame.tapgo.core.model.Action
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
 
 class FeatureGateTest {
     private val free = Entitlements.Free
-    private val pro = Entitlements(pro = true)
+    private val pro = Entitlements(tier = Tier.Pro)
     private val adFreeOnly = Entitlements(removeAds = true)
 
     @Test

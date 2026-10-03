@@ -191,7 +191,7 @@ fun WorkflowsScreen(nav: NavController) {
                 contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                if (!entitlements.pro) {
+                if (!entitlements.plus) {
                     item {
                         Text(
                             "${list.size} of ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} free workflows used",
