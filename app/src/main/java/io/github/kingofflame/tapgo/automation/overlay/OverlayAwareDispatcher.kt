@@ -1,5 +1,6 @@
 package io.github.kingofflame.tapgo.automation.overlay
 
+import android.util.Log
 import io.github.kingofflame.tapgo.core.engine.DispatchResult
 import io.github.kingofflame.tapgo.core.engine.GestureDispatcher
 import io.github.kingofflame.tapgo.core.engine.PixelGesture
@@ -22,14 +23,18 @@ internal class OverlayAwareDispatcher(
         val controller = overlay()
         try {
             // Window changes reach the input system on the next frame or two.
-            if (controller?.hideFor(gesture) == true) delay(WINDOW_SETTLE_MS)
-            return inner.dispatch(gesture)
+            val hidden = controller?.hideFor(gesture) == true
+            if (hidden) delay(WINDOW_SETTLE_MS)
+            val result = inner.dispatch(gesture)
+            Log.d(TAG, "$gesture hidden=$hidden -> $result")
+            return result
         } finally {
             controller?.restoreAfterGesture()
         }
     }
 
     private companion object {
+        const val TAG = "TapGo"
         const val WINDOW_SETTLE_MS = 48L
     }
 }
