@@ -14,13 +14,18 @@ import io.github.kingofflame.tapgo.R
 import io.github.kingofflame.tapgo.TapGoApplication
 import io.github.kingofflame.tapgo.automation.overlay.OverlayAwareDispatcher
 import io.github.kingofflame.tapgo.automation.overlay.OverlayController
+import io.github.kingofflame.tapgo.core.engine.GestureDispatcher
+import io.github.kingofflame.tapgo.core.engine.GestureMapper
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
 import io.github.kingofflame.tapgo.core.engine.StartResult
 import io.github.kingofflame.tapgo.core.engine.WorkflowEngine
+import io.github.kingofflame.tapgo.core.gate.FeatureGate
+import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.QuickSessionBuilder
 import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Recording
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +33,10 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * TapGo's AccessibilityService.
@@ -43,11 +52,19 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private var scope: CoroutineScope? = null
     private var engine: WorkflowEngine? = null
+    private var dispatcher: GestureDispatcher? = null
+
+    /** Watch Me replays one recorded touch at a time; a new gesture would cancel one in flight. */
+    private val replayLock = Mutex()
     private var overlay: OverlayController? = null
     private var screenReceiverRegistered = false
 
     private var currentRequest: SessionRequest? = null
     private var currentWorkflowId: String? = null
+
+    /** When the current run started (for run history), 0 while idle. */
+    private var runStartedAtMs = 0L
+    private var runIsScheduled = false
 
     private val bridge: AutomationBridge
         get() = (application as TapGoApplication).container.automationBridge
@@ -64,16 +81,30 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         super.onServiceConnected()
         val serviceScope = MainScope()
         scope = serviceScope
-        val dispatcher = OverlayAwareDispatcher(AccessibilityGestureDispatcher(this)) { overlay }
-        val newEngine = WorkflowEngine(dispatcher, serviceScope)
+        val gestureDispatcher = OverlayAwareDispatcher(AccessibilityGestureDispatcher(this)) { overlay }
+        dispatcher = gestureDispatcher
+        val newEngine = WorkflowEngine(gestureDispatcher, serviceScope)
         engine = newEngine
         overlay = OverlayController(this, this)
         serviceScope.launch {
             newEngine.state.collect { state ->
                 bridge.publishRunState(state)
                 overlay?.setRunState(state)
+                if (state is RunState.Active && runStartedAtMs == 0L) runStartedAtMs = System.currentTimeMillis()
                 if (state is RunState.Finished) {
-                    bridge.emit(BridgeEvent.RunFinished(currentWorkflowId, state.outcome))
+                    bridge.emit(
+                        BridgeEvent.RunFinished(
+                            workflowId = currentWorkflowId,
+                            outcome = state.outcome,
+                            workflowName = state.workflowName,
+                            startedAtMs = runStartedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                            gestures = state.gesturesPerformed,
+                            cycles = state.cyclesCompleted,
+                            scheduled = runIsScheduled,
+                        ),
+                    )
+                    runStartedAtMs = 0L
+                    runIsScheduled = false
                     if (state.outcome is RunOutcome.Failed) showMessage((state.outcome as RunOutcome.Failed).message)
                 }
             }
@@ -120,6 +151,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         scope?.cancel()
         scope = null
         engine = null
+        dispatcher = null
         overlay = null
     }
 
@@ -142,6 +174,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
                 controller.showRun(request.workflow)
             }
             is SessionRequest.Pick -> controller.showPick(request.kind, request.points)
+            SessionRequest.Record -> controller.showRecord()
         }
         controller.setRunState(RunState.Idle)
         bridge.publishOverlayVisible(controller.isShowing)
@@ -162,6 +195,14 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
+    override fun startRun(scheduled: Boolean): Boolean {
+        val engine = engine ?: return false
+        if (engine.isRunning || workflowForCurrentRequest() == null) return false
+        runIsScheduled = scheduled
+        onPlayPause()
+        return true
+    }
+
     // ---- OverlayController.Listener -----------------------------------------------------------
 
     override fun onPlayPause() {
@@ -174,7 +215,12 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
             showMessage(getString(R.string.overlay_add_target_first))
             return
         }
-        val minutes = options()?.maxRunMinutes ?: 60
+        // The chosen max run time, capped by the plan (24 h needs Max).
+        val container = (application as TapGoApplication).container
+        val minutes = minOf(
+            options()?.maxRunMinutes ?: 60,
+            FeatureGate.maxRunMinutes(container.billing.entitlements.value),
+        )
         // Let target markers become pass-through before the first gesture, or it would land on them.
         overlay?.lockMarkersForRun()
         scope?.launch {
@@ -241,6 +287,28 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
         overlay?.intervalLabel = intervalLabel(next)
         val container = (application as TapGoApplication).container
         container.appScope.launch { container.settingsRepository.setQuickSettings(settings) }
+    }
+
+    override fun onRecordedGesture(action: Action) {
+        val d = dispatcher ?: return
+        scope?.launch {
+            replayLock.withLock {
+                val gesture = GestureMapper.toPixels(action, d.screenSize()) ?: return@withLock
+                d.dispatch(gesture)
+            }
+        }
+    }
+
+    override fun onSaveRecording(recording: Recording) {
+        if (recording.gestureCount == 0) {
+            showMessage("Nothing recorded yet. Tap or swipe on the screen first.")
+            return
+        }
+        val now = System.currentTimeMillis()
+        val name = "Recording " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(now))
+        bridge.emit(BridgeEvent.SaveRecordingRequested(recording.toWorkflow(name, now)))
+        closeOverlay()
+        returnToApp()
     }
 
     private fun intervalLabel(ms: Long): String = when {

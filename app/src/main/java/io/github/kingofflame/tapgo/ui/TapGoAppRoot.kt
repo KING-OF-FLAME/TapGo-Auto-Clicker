@@ -2,9 +2,9 @@
 
 package io.github.kingofflame.tapgo.ui
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -30,12 +30,14 @@ import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.feature.about.AboutScreen
 import io.github.kingofflame.tapgo.feature.editor.EditorScreen
 import io.github.kingofflame.tapgo.feature.help.HelpPermissionsScreen
+import io.github.kingofflame.tapgo.feature.history.HistoryScreen
 import io.github.kingofflame.tapgo.feature.home.HomeScreen
 import io.github.kingofflame.tapgo.feature.onboarding.DisclosureScreen
 import io.github.kingofflame.tapgo.feature.onboarding.OnboardingScreen
 import io.github.kingofflame.tapgo.feature.privacy.PrivacyScreen
 import io.github.kingofflame.tapgo.feature.pro.ProScreen
 import io.github.kingofflame.tapgo.feature.quick.QuickClickScreen
+import io.github.kingofflame.tapgo.feature.schedule.SchedulesScreen
 import io.github.kingofflame.tapgo.feature.settings.SettingsScreen
 import io.github.kingofflame.tapgo.feature.workflows.WorkflowsScreen
 import io.github.kingofflame.tapgo.ui.navigation.Routes
@@ -114,6 +116,8 @@ fun TapGoAppRoot(startOnboarding: Boolean) {
             }
             composable(Routes.PRIVACY) { PrivacyScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }, onPlans = { nav.navigate(Routes.PRO) }) }
+            composable(Routes.SCHEDULES) { SchedulesScreen(onBack = { nav.popBackStack() }, onPlans = { nav.navigate(Routes.PRO) }) }
         }
     }
 }

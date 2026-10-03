@@ -30,13 +30,27 @@ sealed interface SessionRequest {
     data class RunWorkflow(val workflow: Workflow, val options: RunOptions) : SessionRequest
 
     data class Pick(val requestId: String, val kind: PickKind, val points: List<NormalizedPoint>) : SessionRequest
+
+    /** Watch Me: record the user's own touches into a new workflow. */
+    data object Record : SessionRequest
 }
 
 data class PickResult(val requestId: String, val points: List<NormalizedPoint>)
 
 sealed interface BridgeEvent {
-    data class RunFinished(val workflowId: String?, val outcome: RunOutcome) : BridgeEvent
+    data class RunFinished(
+        val workflowId: String?,
+        val outcome: RunOutcome,
+        val workflowName: String = "",
+        val startedAtMs: Long = 0,
+        val gestures: Long = 0,
+        val cycles: Int = 0,
+        val scheduled: Boolean = false,
+    ) : BridgeEvent
     data class SaveQuickRequested(val targets: List<QuickTarget>, val settings: QuickSettings) : BridgeEvent
+
+    /** Watch Me finished; [workflow] is the recording, not yet saved. */
+    data class SaveRecordingRequested(val workflow: Workflow) : BridgeEvent
 
     /** The user dragged a workflow's markers on the overlay; [workflow] carries the new positions. */
     data class WorkflowPositionsChanged(val workflow: Workflow) : BridgeEvent
@@ -48,6 +62,9 @@ interface OverlayHost {
     fun stopAutomation()
     fun closeOverlay()
     fun showMessage(message: String)
+
+    /** Presses Play on the open session, as the user would. [scheduled] marks it in run history. */
+    fun startRun(scheduled: Boolean): Boolean
 }
 
 /**
@@ -101,6 +118,12 @@ class AutomationBridge {
 
     fun showMessage(message: String) {
         host?.showMessage(message)
+    }
+
+    /** Opens [request] and starts it right away (used by Scheduled start). False if not possible. */
+    fun openAndStart(request: SessionRequest, scheduled: Boolean): Boolean {
+        val h = host ?: return false
+        return h.open(request) && h.startRun(scheduled)
     }
 
     fun consumePickResult(requestId: String): PickResult? {

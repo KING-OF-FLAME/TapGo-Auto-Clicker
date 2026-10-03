@@ -12,6 +12,8 @@ object Routes {
     const val HELP = "help"
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
+    const val HISTORY = "history"
+    const val SCHEDULES = "schedules"
 
     fun editor(id: String? = null): String = if (id == null) "editor" else "editor?id=$id"
 

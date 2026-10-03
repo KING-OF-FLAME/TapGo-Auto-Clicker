@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.ViewTimeline
@@ -48,9 +51,11 @@ import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.ads.NativeAdCard
 import io.github.kingofflame.tapgo.automation.AccessibilityStatus
+import io.github.kingofflame.tapgo.automation.SessionRequest
 import io.github.kingofflame.tapgo.core.ads.AdSurface
 import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.engine.RunState
+import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.data.settings.AppSettings
 import io.github.kingofflame.tapgo.ui.WorkflowText
@@ -60,6 +65,7 @@ import io.github.kingofflame.tapgo.ui.components.StatusPill
 import io.github.kingofflame.tapgo.ui.components.StatusTone
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
 import io.github.kingofflame.tapgo.ui.navigation.Routes
+import io.github.kingofflame.tapgo.ui.rememberAutomationLauncher
 import io.github.kingofflame.tapgo.ui.rememberWorkflowRunner
 import io.github.kingofflame.tapgo.ui.theme.BrandColors
 import io.github.kingofflame.tapgo.ui.theme.Spacing
@@ -83,6 +89,7 @@ fun HomeScreen(nav: NavController) {
     }
     var showPro by remember { mutableStateOf(false) }
     val runWorkflow = rememberWorkflowRunner(nav) { showPro = true }
+    val openSession = rememberAutomationLauncher(nav)
 
     HomeContent(
         ready = settings.disclosureAccepted && serviceEnabled && connected,
@@ -98,14 +105,19 @@ fun HomeScreen(nav: NavController) {
         onSeeAll = { nav.navigate(Routes.WORKFLOWS) },
         onStop = { container?.automationBridge?.stopEverything() },
         onPro = { nav.navigate(Routes.PRO) },
+        onWatchMe = {
+            if (FeatureGate.has(entitlements, FeatureGate.ProFeature.WatchMe)) openSession(SessionRequest.Record) else nav.navigate(Routes.PRO)
+        },
+        onSchedules = { nav.navigate(Routes.SCHEDULES) },
+        onHistory = { nav.navigate(Routes.HISTORY) },
     )
 
     if (showPro) {
         AlertDialog(
             onDismissRequest = { showPro = false },
-            title = { Text("Uses Pro features") },
-            text = { Text("This workflow contains section loops or double taps, which are part of TapGo Pro.") },
-            confirmButton = { TextButton(onClick = { showPro = false; nav.navigate(Routes.PRO) }) { Text("See Pro") } },
+            title = { Text("Needs a higher plan") },
+            text = { Text("This workflow uses steps (like double taps, loops or multi-finger taps) that your plan doesn't include.") },
+            confirmButton = { TextButton(onClick = { showPro = false; nav.navigate(Routes.PRO) }) { Text("See plans") } },
             dismissButton = { TextButton(onClick = { showPro = false }) { Text("Not now") } },
         )
     }
@@ -126,6 +138,9 @@ fun HomeContent(
     onSeeAll: () -> Unit,
     onStop: () -> Unit,
     onPro: () -> Unit,
+    onWatchMe: () -> Unit = {},
+    onSchedules: () -> Unit = {},
+    onHistory: () -> Unit = {},
 ) {
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -206,6 +221,15 @@ fun HomeContent(
                     onClick = onBuild,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        }
+
+        item {
+            SectionHeader("Power tools")
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                ToolCard("Watch Me", "Record once, repeat", Icons.Rounded.FiberManualRecord, "Max", onWatchMe, Modifier.weight(1f))
+                ToolCard("Schedule", "Start at a set time", Icons.Rounded.Schedule, "Pro", onSchedules, Modifier.weight(1f))
+                ToolCard("History", "Every run, logged", Icons.Rounded.History, "Plus", onHistory, Modifier.weight(1f))
             }
         }
 
@@ -307,5 +331,23 @@ private fun HomeRunningPreview() {
                 onSeeAll = {}, onStop = {}, onPro = {},
             )
         }
+    }
+}
+
+@Composable
+private fun ToolCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    plan: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TapGoCard(onClick = onClick, modifier = modifier) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(Spacing.xs))
+        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        Text(plan, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
     }
 }

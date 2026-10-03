@@ -28,6 +28,7 @@ import io.github.kingofflame.tapgo.core.engine.ScreenSize
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Recording
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.newId
 import kotlin.math.abs
@@ -57,9 +58,15 @@ internal class OverlayController(
 
         /** Run mode: the user dragged workflow markers to new positions (not running). */
         fun onTargetsMoved(positions: Map<String, List<NormalizedPoint>>)
+
+        /** Record mode: the user's touch was captured; perform it so the app underneath reacts. */
+        fun onRecordedGesture(action: Action)
+
+        /** Record mode: the user pressed ✓. */
+        fun onSaveRecording(recording: Recording)
     }
 
-    enum class Mode { Quick, Run, Pick }
+    enum class Mode { Quick, Run, Pick, Record }
 
     private class Target(
         val id: String,
@@ -108,6 +115,11 @@ internal class OverlayController(
 
     /** Target whose step is executing (or ran last) in the current run, highlighted on screen. */
     private var activeTargetId: String? = null
+
+    /** Record mode: full-screen layer that catches the user's touches while Watch Me records. */
+    private var captureView: View? = null
+    private var captureParams: WindowManager.LayoutParams? = null
+    private var recording: Recording? = null
 
     /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
     private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
@@ -178,6 +190,64 @@ internal class OverlayController(
         attachAll()
     }
 
+    /** Watch Me: records the user's own touches and replays each one straight away. */
+    @SuppressLint("ClickableViewAccessibility")
+    fun showRecord() {
+        dismiss()
+        mode = Mode.Record
+        val rec = Recording()
+        recording = rec
+        statusLine = context.getString(R.string.overlay_status_recording, 0)
+        val view = View(context).apply {
+            contentDescription = context.getString(R.string.overlay_record_hint)
+            setBackgroundColor(0x14FF5A1F) // faint tint so it's obvious recording is on
+        }
+        var downX = 0f
+        var downY = 0f
+        var downAt = 0L
+        var moved = 0f
+        view.setOnTouchListener { _, e ->
+            val size = screen()
+            val diagonal = kotlin.math.hypot(size.widthPx.toFloat(), size.heightPx.toFloat()).coerceAtLeast(1f)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    downAt = e.eventTime
+                    moved = 0f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val d = kotlin.math.hypot(e.rawX - downX, e.rawY - downY) / diagonal * 1.41f
+                    if (d > moved) moved = d
+                }
+                MotionEvent.ACTION_UP -> {
+                    val action = rec.add(
+                        size.toNormalized(downX, downY),
+                        size.toNormalized(e.rawX, e.rawY),
+                        downAt,
+                        e.eventTime,
+                        moved,
+                    )
+                    if (action == null) {
+                        listener.onMessage(context.getString(R.string.overlay_record_full))
+                    } else {
+                        listener.onRecordedGesture(action)
+                    }
+                    statusLine = context.getString(R.string.overlay_status_recording, rec.gestureCount)
+                    renderController()
+                }
+            }
+            true
+        }
+        val params = baseParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = true)
+        if (safeAdd(view, params)) {
+            captureView = view
+            captureParams = params
+        }
+        buildController()
+        listener.onMessage(context.getString(R.string.overlay_record_hint))
+    }
+
     fun currentQuickTargets(): List<QuickTarget> = targets.map {
         if (it.swipe) {
             QuickTarget.SwipeTarget(it.id, it.points[0], it.points[1], it.enabled)
@@ -244,6 +314,7 @@ internal class OverlayController(
             segmentHitsRect(x1, y1, x2, y2, left, top, right, bottom)
         }
         linesView?.let { view -> linesParams?.let { hide(view, it) } }
+        captureView?.let { view -> captureParams?.let { hide(view, it) } }
         handles.forEach { h ->
             val left = h.params.x.toFloat()
             val top = h.params.y.toFloat()
@@ -305,6 +376,10 @@ internal class OverlayController(
         linesView = null
         controller?.let(::safeRemove)
         controller = null
+        captureView?.let(::safeRemove)
+        captureView = null
+        captureParams = null
+        recording = null
         targets.clear()
         stepTargetIds = emptyList()
         activeTargetId = null
@@ -387,6 +462,7 @@ internal class OverlayController(
         Mode.Quick -> !running
         Mode.Pick -> true
         Mode.Run -> adjusting && !running
+        Mode.Record -> false
         null -> false
     }
 
@@ -621,6 +697,21 @@ internal class OverlayController(
         val close = { iconButton(R.drawable.ic_overlay_close, R.string.overlay_close) { listener.onClose() } }
 
         when (mode) {
+            Mode.Record -> {
+                val rec = recording
+                root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_record_save, primary = true) {
+                    rec?.let(listener::onSaveRecording)
+                })
+                if (!collapsed && rec != null && rec.steps.isNotEmpty()) {
+                    root.addView(iconButton(R.drawable.ic_overlay_remove, R.string.overlay_record_undo) {
+                        rec.undo()
+                        statusLine = context.getString(R.string.overlay_status_recording, rec.gestureCount)
+                        renderController()
+                    })
+                }
+                root.addView(collapse())
+                root.addView(close())
+            }
             Mode.Pick -> {
                 root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_done, primary = true) {
                     listener.onPickDone(targets.firstOrNull()?.points?.toList().orEmpty())

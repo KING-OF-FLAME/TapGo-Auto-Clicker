@@ -41,6 +41,7 @@ import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.ads.BannerAd
 import io.github.kingofflame.tapgo.core.ads.AdSurface
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.data.settings.AppSettings
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.SettingRow
@@ -107,10 +108,15 @@ fun SettingsScreen(nav: NavController) {
                 Spacer(Modifier.height(Spacing.sm))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     AppSettings.MAX_RUN_OPTIONS.forEach { minutes ->
+                        val allowed = minutes <= FeatureGate.maxRunMinutes(entitlements)
                         FilterChip(
                             selected = settings.maxRunMinutes == minutes,
-                            onClick = { scope.launch { repo?.setMaxRunMinutes(minutes) } },
-                            label = { Text(if (minutes < 60) "$minutes min" else "${minutes / 60} h") },
+                            onClick = {
+                                if (allowed) scope.launch { repo?.setMaxRunMinutes(minutes) } else nav.navigate(Routes.PRO)
+                            },
+                            label = {
+                                Text((if (minutes < 60) "$minutes min" else "${minutes / 60} h") + if (allowed) "" else " · Max")
+                            },
                         )
                     }
                 }

@@ -3,10 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        TapGo declares no permissions of its own. INTERNET, ACCESS_NETWORK_STATE, AD_ID and BILLING
+        TapGo's own permissions are only for Scheduled start: an alarm at the time the user picked,
+        and re-arming those alarms after a reboot. INTERNET, ACCESS_NETWORK_STATE, AD_ID and BILLING
         are merged from the Google Mobile Ads, UMP and Play Billing SDKs. See docs/PERMISSIONS.md.
         Floating controls use TYPE_ACCESSIBILITY_OVERLAY, so SYSTEM_ALERT_WINDOW is NOT required.
     -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".TapGoApplication"
@@ -50,6 +53,19 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Scheduled start: fires the user's own schedules and re-arms them after reboot. -->
+        <receiver
+            android:name=".schedule.ScheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

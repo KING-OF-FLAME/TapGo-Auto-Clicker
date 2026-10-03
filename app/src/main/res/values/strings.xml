@@ -34,4 +34,9 @@
     <string name="overlay_status_adjust">Drag, then ✓</string>
     <string name="overlay_adjust">Adjust target positions</string>
     <string name="overlay_adjust_done">Save target positions</string>
+    <string name="overlay_status_recording">Rec ●\n%1$d steps</string>
+    <string name="overlay_record_save">Save recording as workflow</string>
+    <string name="overlay_record_undo">Undo last recorded step</string>
+    <string name="overlay_record_hint">Watch Me is recording. Use your phone normally — TapGo copies each tap, hold and swipe. Press ✓ to save.</string>
+    <string name="overlay_record_full">Recording is full (200 steps). Press ✓ to save.</string>
 </resources>
