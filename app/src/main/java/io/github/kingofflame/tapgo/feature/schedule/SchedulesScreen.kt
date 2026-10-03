@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.schedule.Schedule
@@ -88,7 +89,7 @@ fun SchedulesScreen(onBack: () -> Unit, onPlans: () -> Unit) {
         val ids = workflows.map { it.id }.toSet()
         schedules.filter { it.workflowId !in ids }.forEach { container?.schedules?.remove(it.id) }
     }
-    val unlocked = FeatureGate.has(entitlements, FeatureGate.ProFeature.ScheduledStart)
+    val unlocked = FeatureGate.has(entitlements, Capability.ScheduledStart)
 
     Scaffold(
         topBar = { TapGoTopBar("Scheduled start", onBack = onBack) },

@@ -4,6 +4,9 @@ import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.stop.RunSnapshot
+import io.github.kingofflame.tapgo.core.stop.StopCondition
+import io.github.kingofflame.tapgo.core.stop.StopConditions
 import io.github.kingofflame.tapgo.core.validation.WorkflowValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,10 +31,13 @@ data class EngineConfig(
     /** Extra time allowed for the system to confirm a gesture before it is treated as cancelled. */
     val dispatchTimeoutPaddingMs: Long = 3_000L,
     val minGapBetweenGesturesMs: Long = Limits.MIN_GAP_BETWEEN_GESTURES_MS,
+    /** How often time and battery stop rules are checked while a run is going. */
+    val stopRulePollMs: Long = 1_000L,
 ) {
     init {
         require(maxRunDurationMs > 0)
         require(maxConsecutiveCancellations > 0)
+        require(stopRulePollMs > 0)
         require(minGapBetweenGesturesMs >= Limits.MIN_GAP_BETWEEN_GESTURES_MS) {
             "The minimum gap protects against runaway automation and cannot be lowered."
         }
@@ -48,6 +55,7 @@ class WorkflowEngine(
     private val dispatcher: GestureDispatcher,
     private val scope: CoroutineScope,
     private val config: EngineConfig = EngineConfig(),
+    private val environment: RunEnvironment = RunEnvironment.System,
 ) {
     private val _state = MutableStateFlow<RunState>(RunState.Idle)
     val state: StateFlow<RunState> = _state.asStateFlow()
@@ -124,6 +132,8 @@ class WorkflowEngine(
         private var gestures = 0L
         private var pendingGapMs = 0L
         private var consecutiveCancellations = 0
+        private val startedAtMs = environment.nowMs()
+        private var failedStepIndex: Int? = null
 
         suspend fun execute() {
             val outcome: RunOutcome = try {
@@ -131,11 +141,13 @@ class WorkflowEngine(
                 RunOutcome.Completed
             } catch (e: TimeoutCancellationException) {
                 RunOutcome.TimeLimitReached
+            } catch (e: GestureFailure) {
+                // Thrown from inside withTimeout (e.g. a cycle rule); must be caught before the
+                // generic cancellation branch below.
+                e.outcome
             } catch (e: CancellationException) {
                 finish(stopOutcome ?: RunOutcome.StoppedByUser)
                 throw e
-            } catch (e: GestureFailure) {
-                e.outcome
             }
             finish(outcome)
         }
@@ -146,16 +158,50 @@ class WorkflowEngine(
                 outcome = outcome,
                 cyclesCompleted = cyclesCompleted,
                 gesturesPerformed = gestures,
+                failedStepIndex = failedStepIndex.takeIf { outcome is RunOutcome.Failed || outcome is RunOutcome.ServiceDisconnected },
             )
         }
 
-        private suspend fun runCycles() {
+        private fun snapshot() = RunSnapshot(
+            nowMs = environment.nowMs(),
+            startedAtMs = startedAtMs,
+            cyclesCompleted = cyclesCompleted,
+            batteryPercent = environment.batteryPercent(),
+            charging = environment.isCharging(),
+        )
+
+        private fun metRule(): StopCondition? =
+            StopConditions.firstMet(workflow.stopRules, snapshot(), environment.zone())
+
+        private suspend fun runCycles() = coroutineScope {
+            // Time and battery rules are polled independently of the steps, so a long Wait step
+            // cannot delay a stop. The hard maxRunDuration limit wraps all of this.
+            val watchdog = if (workflow.stopRules.isEmpty()) {
+                null
+            } else {
+                launch {
+                    while (true) {
+                        delay(config.stopRulePollMs)
+                        metRule()?.let { throw GestureFailure(RunOutcome.ConditionMet(StopConditions.reason(it))) }
+                    }
+                }
+            }
+            try {
+                runCyclesInner()
+            } finally {
+                watchdog?.cancel()
+            }
+        }
+
+        private suspend fun runCyclesInner() {
             var cycle = 1
             while (true) {
+                metRule()?.let { throw GestureFailure(RunOutcome.ConditionMet(StopConditions.reason(it))) }
                 updateActive { it.copy(cycle = cycle, stepIndex = -1) }
                 runNodes(plan)
                 cyclesCompleted = cycle
                 if (totalCycles != null && cycle >= totalCycles) return
+                metRule()?.let { throw GestureFailure(RunOutcome.ConditionMet(StopConditions.reason(it))) }
                 if (workflow.cycleDelayMs > 0) {
                     awaitNotPaused()
                     delay(maxOf(workflow.cycleDelayMs, pendingGapMs))
@@ -176,6 +222,7 @@ class WorkflowEngine(
 
         private suspend fun runLeaf(leaf: Node.Leaf) {
             awaitNotPaused()
+            failedStepIndex = leaf.index
             updateActive { it.copy(stepIndex = leaf.index) }
             val action = leaf.action
             if (action is Action.Wait) {

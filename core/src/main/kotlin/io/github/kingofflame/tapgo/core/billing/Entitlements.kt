@@ -63,18 +63,28 @@ enum class Tier { Free, Plus, Pro, Max }
 const val AD_PASS_DURATION_MS: Long = 7L * 24 * 60 * 60 * 1000
 
 /**
- * What the user has unlocked. Any paid plan implies ad-free; Remove Ads and the 7-day pass only
- * remove ads.
+ * What the user has unlocked, as last confirmed by Google Play.
+ *
+ * Lifetime unlocks and subscriptions are tracked separately: a lifetime plan never expires, while a
+ * subscription only counts while Play reports it active (and for a short grace period offline).
+ * Any paid plan implies ad-free; Remove Ads and the 7-day pass only remove ads.
  */
 data class Entitlements(
-    val tier: Tier = Tier.Free,
+    val lifetimeTier: Tier = Tier.Free,
+    val subscriptionTier: Tier = Tier.Free,
     val removeAds: Boolean = false,
     /** End of the current 7-day ad pass (epoch ms), or 0. */
     val adPassUntilMs: Long = 0,
 ) {
+    /** The effective plan. */
+    val tier: Tier get() = maxOf(lifetimeTier, subscriptionTier)
+
     val plus: Boolean get() = tier >= Tier.Plus
     val pro: Boolean get() = tier >= Tier.Pro
     val max: Boolean get() = tier >= Tier.Max
+
+    /** A subscription is active but a lifetime unlock already covers it, so renewals are wasted money. */
+    val redundantSubscription: Boolean get() = subscriptionTier != Tier.Free && lifetimeTier >= subscriptionTier
 
     fun adPassActive(nowMs: Long = System.currentTimeMillis()): Boolean = adPassUntilMs > nowMs
 
@@ -82,6 +92,9 @@ data class Entitlements(
 
     companion object {
         val Free = Entitlements()
+
+        /** A lifetime unlock of [tier]; convenient for tests and previews. */
+        fun lifetime(tier: Tier) = Entitlements(lifetimeTier = tier)
     }
 }
 
@@ -99,14 +112,20 @@ data class PurchaseRecord(
 )
 
 object EntitlementResolver {
-    /** Only completed purchases grant access; pending purchases never do. */
+    /**
+     * Only completed purchases grant access; pending purchases never do. Play only returns
+     * subscriptions that are currently active (including grace period), so an expired or cancelled-
+     * and-lapsed subscription simply stops appearing here.
+     */
     fun resolve(purchases: List<PurchaseRecord>): Entitlements {
         val owned = purchases
             .filter { it.status == PurchaseStatus.Purchased }
             .flatMap { it.productIds }
             .toSet()
+        fun best(ids: Collection<String>) = owned.filter { it in ids }.mapNotNull(ProductIds::tierOf).maxOrNull() ?: Tier.Free
         return Entitlements(
-            tier = owned.mapNotNull(ProductIds::tierOf).maxOrNull() ?: Tier.Free,
+            lifetimeTier = best(ProductIds.inApp),
+            subscriptionTier = best(ProductIds.subscriptions),
             removeAds = ProductIds.REMOVE_ADS_LIFETIME in owned,
         )
     }
@@ -124,13 +143,18 @@ data class CachedEntitlements(val entitlements: Entitlements, val verifiedAtMs: 
 /**
  * Reconciles the local cache with Google Play.
  *
- * - A successful Play query is authoritative: it replaces the cache, including revocations (refunds).
- * - If Play cannot be reached, the cache is trusted for [offlineGraceMs]; afterwards it still
- *   applies (the user paid) but is reported as stale so the app retries reconciliation.
+ * - A successful Play query is authoritative: it replaces the cache, including refunds, revocations
+ *   and expired subscriptions.
+ * - If Play cannot be reached, lifetime unlocks keep working from the cache (the user paid once;
+ *   after [offlineGraceMs] the result is flagged stale so the app keeps retrying). Subscriptions are
+ *   honoured offline only for [subscriptionGraceMs], because they can lapse at any time.
  *
  * Client-only verification can be bypassed on rooted/modified devices; see docs/BILLING_SETUP.md.
  */
-class EntitlementReconciler(private val offlineGraceMs: Long = 30L * 24 * 60 * 60 * 1000) {
+class EntitlementReconciler(
+    private val offlineGraceMs: Long = 30L * 24 * 60 * 60 * 1000,
+    private val subscriptionGraceMs: Long = 3L * 24 * 60 * 60 * 1000,
+) {
 
     data class Result(val entitlements: Entitlements, val cache: CachedEntitlements?, val stale: Boolean)
 
@@ -141,7 +165,45 @@ class EntitlementReconciler(private val offlineGraceMs: Long = 30L * 24 * 60 * 6
 
     fun onPlayUnavailable(cache: CachedEntitlements?, nowMs: Long): Result {
         if (cache == null) return Result(Entitlements.Free, null, stale = true)
-        val stale = nowMs - cache.verifiedAtMs > offlineGraceMs || nowMs < cache.verifiedAtMs
-        return Result(cache.entitlements, cache, stale)
+        val age = nowMs - cache.verifiedAtMs
+        val clockWentBack = age < 0
+        val stale = age > offlineGraceMs || clockWentBack
+        val subscriptionStillTrusted = !clockWentBack && age <= subscriptionGraceMs
+        val entitlements = if (subscriptionStillTrusted) {
+            cache.entitlements
+        } else {
+            cache.entitlements.copy(subscriptionTier = Tier.Free)
+        }
+        return Result(entitlements, cache, stale)
     }
+}
+
+/**
+ * How buying a subscription interacts with one the user already has. Google Play needs the old
+ * purchase token plus a replacement mode to switch plans instead of stacking two subscriptions.
+ */
+object PlanChange {
+    enum class Kind {
+        /** No active subscription: a normal purchase. */
+        New,
+
+        /** Higher plan: switch now and charge the prorated difference. */
+        Upgrade,
+
+        /** Lower plan: keep the current plan until renewal, then switch. */
+        Downgrade,
+
+        /** Same plan, other billing period (monthly <-> yearly): switch now, credit unused time. */
+        ChangePeriod,
+    }
+
+    fun kind(currentSubscription: Tier, target: Tier): Kind = when {
+        currentSubscription == Tier.Free -> Kind.New
+        target > currentSubscription -> Kind.Upgrade
+        target < currentSubscription -> Kind.Downgrade
+        else -> Kind.ChangePeriod
+    }
+
+    /** A plan the user already has for life gives nothing new when bought again in any form. */
+    fun alreadyCovered(entitlements: Entitlements, target: Tier): Boolean = entitlements.lifetimeTier >= target
 }

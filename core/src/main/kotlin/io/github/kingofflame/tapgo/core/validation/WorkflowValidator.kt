@@ -4,6 +4,7 @@ import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.stop.StopConditions
 
 /** A problem that prevents a workflow from being saved or run. [stepIndex] is null for workflow-level issues. */
 data class ValidationIssue(val stepIndex: Int?, val code: Code, val message: String) {
@@ -22,6 +23,7 @@ data class ValidationIssue(val stepIndex: Int?, val code: Code, val message: Str
         CYCLE_DELAY_OUT_OF_RANGE,
         DUPLICATE_STEP_ID,
         MULTI_TAP_POINTS,
+        STOP_RULE_INVALID,
     }
 }
 
@@ -72,6 +74,10 @@ object WorkflowValidator {
                 null, ValidationIssue.Code.CYCLE_DELAY_OUT_OF_RANGE,
                 "Delay between repeats must be between 0 ms and 1 hour.",
             )
+        }
+
+        StopConditions.validate(workflow.stopRules).forEach {
+            issues += ValidationIssue(null, ValidationIssue.Code.STOP_RULE_INVALID, it)
         }
 
         workflow.steps.forEachIndexed { index, step ->

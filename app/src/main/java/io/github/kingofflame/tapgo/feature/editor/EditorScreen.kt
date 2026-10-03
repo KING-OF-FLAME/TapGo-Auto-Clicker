@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -33,9 +34,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.ToggleOff
+import androidx.compose.material.icons.rounded.ToggleOn
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -71,13 +72,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.AppContainer
 import io.github.kingofflame.tapgo.core.engine.ExecutionPlan
@@ -177,7 +177,7 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             onDelete = vm::delete,
             onAdd = { action ->
                 if (!vm.add(action)) {
-                    val plan = FeatureGate.featureFor(action)?.tier?.name ?: "Pro"
+                    val plan = FeatureGate.capabilityFor(action)?.tier?.name ?: "Pro"
                     proMessage = "${ActionText.title(action)} needs TapGo $plan or higher."
                 }
             },
@@ -326,7 +326,7 @@ private fun EditorContent(
                     defaultLoop(),
                 )
                 options.forEach { action ->
-                    val requiredPlan = FeatureGate.featureFor(action)
+                    val requiredPlan = FeatureGate.capabilityFor(action)
                         ?.takeUnless { FeatureGate.has(state.entitlements, it) }
                         ?.tier?.name
                     AssistChip(

@@ -99,7 +99,7 @@ class BillingRepository(
      * Never in release builds.
      */
     private fun withDebugUnlock(e: Entitlements): Entitlements =
-        if (BuildConfig.DEBUG_UNLOCK_PRO) e.copy(tier = Tier.Max) else e
+        if (BuildConfig.DEBUG_UNLOCK_PRO) e.copy(lifetimeTier = Tier.Max) else e
 
     /** Publishes [base] merged with the ad pass, and re-publishes when the pass runs out. */
     private suspend fun publish() {

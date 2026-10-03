@@ -58,7 +58,8 @@ class SettingsRepository(private val context: Context) {
         val entPro = booleanPreferencesKey("ent_pro")
         val entRemoveAds = booleanPreferencesKey("ent_remove_ads")
         val entVerifiedAt = longPreferencesKey("ent_verified_at")
-        val entTier = stringPreferencesKey("ent_tier")
+        val entLifetimeTier = stringPreferencesKey("ent_lifetime_tier")
+        val entSubscriptionTier = stringPreferencesKey("ent_subscription_tier")
         val adPassUntil = longPreferencesKey("ad_pass_until")
         val adPassTokens = stringSetPreferencesKey("ad_pass_tokens")
     }
@@ -86,10 +87,17 @@ class SettingsRepository(private val context: Context) {
 
     val cachedEntitlements: Flow<CachedEntitlements?> = data.map { p ->
         val at = p[Keys.entVerifiedAt] ?: return@map null
-        // Before plans existed only "Pro" was stored; it maps to the Pro plan.
-        val tier = p[Keys.entTier]?.let { runCatching { Tier.valueOf(it) }.getOrNull() }
-            ?: if (p[Keys.entPro] == true) Tier.Pro else Tier.Free
-        CachedEntitlements(Entitlements(tier = tier, removeAds = p[Keys.entRemoveAds] ?: false), at)
+        fun tier(key: Preferences.Key<String>) = p[key]?.let { runCatching { Tier.valueOf(it) }.getOrNull() }
+        // Before plans existed only the lifetime "Pro" flag was stored; it maps to lifetime Pro.
+        val lifetime = tier(Keys.entLifetimeTier) ?: if (p[Keys.entPro] == true) Tier.Pro else Tier.Free
+        CachedEntitlements(
+            Entitlements(
+                lifetimeTier = lifetime,
+                subscriptionTier = tier(Keys.entSubscriptionTier) ?: Tier.Free,
+                removeAds = p[Keys.entRemoveAds] ?: false,
+            ),
+            at,
+        )
     }
 
     /** End of the 7-day ad pass (epoch ms), 0 if none was bought. */
@@ -141,7 +149,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun saveEntitlements(cache: CachedEntitlements) = context.dataStore.edit {
         it[Keys.entPro] = cache.entitlements.pro
-        it[Keys.entTier] = cache.entitlements.tier.name
+        it[Keys.entLifetimeTier] = cache.entitlements.lifetimeTier.name
+        it[Keys.entSubscriptionTier] = cache.entitlements.subscriptionTier.name
         it[Keys.entRemoveAds] = cache.entitlements.removeAds
         it[Keys.entVerifiedAt] = cache.verifiedAtMs
     }

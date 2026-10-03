@@ -80,7 +80,7 @@ class WorkflowRepositoryTest {
         assertEquals(SaveResult.LimitReached, repo.save(wf("Fourth"), Entitlements.Free))
         val existing = repo.getAll().first()
         assertIs<SaveResult.Saved>(repo.save(existing.copy(name = "Edited"), Entitlements.Free))
-        assertIs<SaveResult.Saved>(repo.save(wf("Pro"), Entitlements(tier = Tier.Pro)))
+        assertIs<SaveResult.Saved>(repo.save(wf("Pro"), Entitlements.lifetime(Tier.Pro)))
         assertEquals(SaveResult.LimitReached, repo.duplicate(existing.id, Entitlements.Free))
     }
 
@@ -93,12 +93,12 @@ class WorkflowRepositoryTest {
 
     @Test
     fun exportImportRoundTrip() = runTest {
-        repo.save(wf("One"), Entitlements(tier = Tier.Pro))
+        repo.save(wf("One"), Entitlements.lifetime(Tier.Pro))
         val json = repo.exportJson(repo.getAll())
-        val summary = repo.import(json, Entitlements(tier = Tier.Pro)).getOrThrow()
+        val summary = repo.import(json, Entitlements.lifetime(Tier.Pro)).getOrThrow()
         assertEquals(1, summary.imported)
         assertEquals(2, repo.getAll().size)
-        assertTrue(repo.import("nonsense", Entitlements(tier = Tier.Pro)).isFailure)
+        assertTrue(repo.import("nonsense", Entitlements.lifetime(Tier.Pro)).isFailure)
     }
 
     @Test

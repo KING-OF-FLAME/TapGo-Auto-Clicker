@@ -4,6 +4,7 @@ import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import io.github.kingofflame.tapgo.core.validation.WorkflowValidator
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
@@ -68,6 +69,17 @@ object WorkflowCodec {
     fun encodeRepeat(repeat: Repeat): String = json.encodeToString(Repeat.serializer(), repeat)
 
     fun decodeRepeat(text: String): Repeat = json.decodeFromString(Repeat.serializer(), text)
+
+    fun encodeStopRules(rules: List<StopCondition>): String = json.encodeToString(ListSerializer(StopCondition.serializer()), rules)
+
+    /** Unknown or corrupt rules are dropped rather than making the workflow unreadable. */
+    fun decodeStopRules(text: String?): List<StopCondition> = try {
+        if (text.isNullOrBlank()) emptyList() else json.decodeFromString(ListSerializer(StopCondition.serializer()), text)
+    } catch (e: SerializationException) {
+        emptyList()
+    } catch (e: IllegalArgumentException) {
+        emptyList()
+    }
 
     // ---- export / import ---------------------------------------------------------------------
 

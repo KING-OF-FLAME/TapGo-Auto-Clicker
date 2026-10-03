@@ -64,7 +64,7 @@ fun rememberWorkflowRunner(nav: NavController, onNeedsPro: () -> Unit): (io.gith
             scope.launch {
                 val c = container ?: return@launch
                 val entitlements = c.billing.entitlements.value
-                if (io.github.kingofflame.tapgo.core.gate.FeatureGate.missingFeatures(entitlements, workflow).isNotEmpty()) {
+                if (io.github.kingofflame.tapgo.core.gate.FeatureGate.missing(entitlements, workflow).isNotEmpty()) {
                     onNeedsPro()
                 } else {
                     val s = c.settingsRepository.current()

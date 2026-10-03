@@ -55,6 +55,7 @@ import io.github.kingofflame.tapgo.automation.SessionRequest
 import io.github.kingofflame.tapgo.core.ads.AdSurface
 import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.engine.RunState
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.data.settings.AppSettings
@@ -106,7 +107,7 @@ fun HomeScreen(nav: NavController) {
         onStop = { container?.automationBridge?.stopEverything() },
         onPro = { nav.navigate(Routes.PRO) },
         onWatchMe = {
-            if (FeatureGate.has(entitlements, FeatureGate.ProFeature.WatchMe)) openSession(SessionRequest.Record) else nav.navigate(Routes.PRO)
+            if (FeatureGate.has(entitlements, Capability.WatchMe)) openSession(SessionRequest.Record) else nav.navigate(Routes.PRO)
         },
         onSchedules = { nav.navigate(Routes.SCHEDULES) },
         onHistory = { nav.navigate(Routes.HISTORY) },

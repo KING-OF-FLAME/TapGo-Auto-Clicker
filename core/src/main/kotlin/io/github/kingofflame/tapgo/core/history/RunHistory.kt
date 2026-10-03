@@ -33,6 +33,7 @@ enum class RunResult {
     @SerialName("service_off") ServiceOff,
     @SerialName("failed") Failed,
     @SerialName("skipped") Skipped,
+    @SerialName("condition_met") ConditionMet,
     ;
 
     companion object {
@@ -43,6 +44,7 @@ enum class RunResult {
             RunOutcome.ScreenTurnedOff -> ScreenOff
             RunOutcome.ServiceDisconnected -> ServiceOff
             is RunOutcome.Failed -> Failed
+            is RunOutcome.ConditionMet -> ConditionMet
         }
     }
 }

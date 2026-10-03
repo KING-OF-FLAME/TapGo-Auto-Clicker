@@ -88,6 +88,7 @@ class WorkflowRepository(
         createdAtMs = workflow.createdAtMs,
         updatedAtMs = workflow.updatedAtMs,
         lastRunAtMs = lastRunAtMs,
+        stopRulesJson = WorkflowCodec.encodeStopRules(workflow.stopRules),
     )
 
     private fun toModelOrNull(entity: WorkflowEntity): Workflow? = runCatching {
@@ -99,6 +100,7 @@ class WorkflowRepository(
             cycleDelayMs = entity.cycleDelayMs,
             createdAtMs = entity.createdAtMs,
             updatedAtMs = entity.updatedAtMs,
+            stopRules = WorkflowCodec.decodeStopRules(entity.stopRulesJson),
         )
     }.getOrNull()
 }

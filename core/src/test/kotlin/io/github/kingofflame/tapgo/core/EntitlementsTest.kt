@@ -67,7 +67,7 @@ class EntitlementsTest {
     @Test
     fun `offline uses cache and flags staleness after grace`() {
         val reconciler = EntitlementReconciler(offlineGraceMs = 100)
-        val cache = CachedEntitlements(Entitlements(tier = Tier.Pro), verifiedAtMs = 1_000)
+        val cache = CachedEntitlements(Entitlements.lifetime(Tier.Pro), verifiedAtMs = 1_000)
         val fresh = reconciler.onPlayUnavailable(cache, nowMs = 1_050)
         assertTrue(fresh.entitlements.pro)
         assertFalse(fresh.stale)

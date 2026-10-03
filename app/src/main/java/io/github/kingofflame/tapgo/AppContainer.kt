@@ -12,6 +12,7 @@ import io.github.kingofflame.tapgo.automation.SessionRequest
 import io.github.kingofflame.tapgo.billing.BillingRepository
 import io.github.kingofflame.tapgo.core.ads.AdPolicy
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.history.RunRecord
 import io.github.kingofflame.tapgo.core.history.RunResult
@@ -99,8 +100,8 @@ class AppContainer(private val app: Application) {
         val settings = settingsRepository.current()
         val skipReason = when {
             workflow == null -> "The workflow was deleted."
-            !FeatureGate.has(entitlements, FeatureGate.ProFeature.ScheduledStart) -> "Scheduled start needs TapGo Pro."
-            FeatureGate.missingFeatures(entitlements, workflow).isNotEmpty() -> "The workflow uses steps your plan doesn't include."
+            !FeatureGate.has(entitlements, Capability.ScheduledStart) -> "Scheduled start needs TapGo Pro."
+            FeatureGate.missing(entitlements, workflow).isNotEmpty() -> "The workflow uses steps your plan doesn't include."
             !automationBridge.serviceConnected.value -> "TapGo's accessibility service was off."
             power?.isInteractive != true || keyguard?.isKeyguardLocked == true -> "The phone was locked or the screen was off."
             automationBridge.runState.value.isActive -> "Another run was already going."

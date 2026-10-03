@@ -1,5 +1,6 @@
 package io.github.kingofflame.tapgo.core.model
 
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -140,6 +141,8 @@ data class Workflow(
     val cycleDelayMs: Long = 0,
     val createdAtMs: Long = 0,
     val updatedAtMs: Long = 0,
+    /** "Run until" rules; the run stops when any of them is met. */
+    val stopRules: List<StopCondition> = emptyList(),
 ) {
     val enabledGestureCount: Int get() = steps.count { it.enabled && it.action.isGesture }
 }

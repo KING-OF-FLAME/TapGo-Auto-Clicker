@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kingofflame.tapgo.LocalAppContainer
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.history.RunHistory
 import io.github.kingofflame.tapgo.core.history.RunRecord
@@ -59,7 +60,7 @@ fun HistoryScreen(onBack: () -> Unit, onPlans: () -> Unit) {
     val history by remember(container) { container?.runHistory?.history ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
     var confirmClear by remember { mutableStateOf(false) }
-    val unlocked = FeatureGate.has(entitlements, FeatureGate.ProFeature.RunHistory)
+    val unlocked = FeatureGate.has(entitlements, Capability.ExecutionHistory)
 
     Scaffold(
         topBar = {

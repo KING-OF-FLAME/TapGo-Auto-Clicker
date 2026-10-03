@@ -95,5 +95,6 @@ object WorkflowText {
         RunOutcome.ScreenTurnedOff -> "Stopped: screen turned off"
         RunOutcome.ServiceDisconnected -> "Stopped: service turned off"
         is RunOutcome.Failed -> outcome.message
+        is RunOutcome.ConditionMet -> outcome.reason
     }
 }
