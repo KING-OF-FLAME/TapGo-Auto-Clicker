@@ -80,8 +80,8 @@ Thanks for your feedback — contact support from Settings → About.
 
 ## Support copy
 - Support email: set in Play Console → Store settings (must match `AppLinks.SUPPORT_EMAIL`).
-- Website: https://king-of-flame.github.io/TapGo-Auto-Clicker/
-- Privacy policy: https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html
+- Website: (none yet; optional)
+- Privacy policy: https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239
 
 ## Accessibility Service explanation for users (listing / FAQ)
 TapGo uses Android's Accessibility Service API to perform the taps, swipes and holds you set up, and to show its floating controls. Android only lets apps perform gestures through this API. TapGo does not read screen content, does not collect or share personal data through it, and never presses anything on its own. You can switch it off any time in Settings → Accessibility.

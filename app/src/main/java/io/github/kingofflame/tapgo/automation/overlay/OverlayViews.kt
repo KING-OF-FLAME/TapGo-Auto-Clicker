@@ -35,6 +35,14 @@ internal class TargetMarkerView(
             invalidate()
         }
 
+    /** The step this marker belongs to is the one running right now. */
+    var active: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = context.dp(3f)
@@ -54,18 +62,20 @@ internal class TargetMarkerView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        ring.strokeWidth = context.dp(if (active) 5f else 3f)
         val cx = width / 2f
         val cy = height / 2f
         val r = minOf(width, height) / 2f - ring.strokeWidth
         val alpha = when {
+            active -> 255
             !markerEnabled -> 90
             passive -> 170
             else -> 255
         }
-        fill.color = accent
-        fill.alpha = alpha * 45 / 255
+        fill.color = if (active) Color.WHITE else accent
+        fill.alpha = if (active) 110 else alpha * 45 / 255
         canvas.drawCircle(cx, cy, r, fill)
-        ring.color = accent
+        ring.color = if (active) Color.WHITE else accent
         ring.alpha = alpha
         canvas.drawCircle(cx, cy, r, ring)
         // Crosshair ticks
@@ -78,7 +88,7 @@ internal class TargetMarkerView(
         // Label badge
         fill.color = accent
         fill.alpha = alpha
-        canvas.drawCircle(cx, cy, r * 0.42f, fill)
+        canvas.drawCircle(cx, cy, r * if (active) 0.55f else 0.42f, fill)
         text.alpha = alpha
         canvas.drawText(label, cx, cy - (text.descent() + text.ascent()) / 2f, text)
     }
@@ -86,7 +96,14 @@ internal class TargetMarkerView(
 
 /** Full-screen, non-touchable layer that draws swipe paths between their handles. */
 internal class SwipeLinesView(context: Context) : View(context) {
-    data class Line(val sx: Float, val sy: Float, val ex: Float, val ey: Float, val enabled: Boolean)
+    data class Line(
+        val sx: Float,
+        val sy: Float,
+        val ex: Float,
+        val ey: Float,
+        val enabled: Boolean,
+        val active: Boolean = false,
+    )
 
     var lines: List<Line> = emptyList()
         set(value) {
@@ -108,10 +125,12 @@ internal class SwipeLinesView(context: Context) : View(context) {
         super.onDraw(canvas)
         val size = context.dp(16f)
         lines.forEach { line ->
-            val a = if (line.enabled) 220 else 80
-            paint.color = lineColor
+            val a = if (line.enabled || line.active) 220 else 80
+            val color = if (line.active) Color.WHITE else lineColor
+            paint.color = color
             paint.alpha = a
-            head.color = lineColor
+            paint.strokeWidth = context.dp(if (line.active) 6f else 4f)
+            head.color = color
             head.alpha = a
             canvas.drawLine(line.sx, line.sy, line.ex, line.ey, paint)
             val angle = atan2(line.ey - line.sy, line.ex - line.sx)

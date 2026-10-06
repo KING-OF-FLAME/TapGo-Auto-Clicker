@@ -1,8 +1,9 @@
 package io.github.kingofflame.tapgo.core
 
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.billing.Tier
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
-import io.github.kingofflame.tapgo.core.gate.FeatureGate.ProFeature
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.QuickSessionBuilder
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
 
 class FeatureGateTest {
     private val free = Entitlements.Free
-    private val pro = Entitlements(pro = true)
+    private val pro = Entitlements.lifetime(Tier.Pro)
     private val adFreeOnly = Entitlements(removeAds = true)
 
     @Test
@@ -43,8 +44,8 @@ class FeatureGateTest {
     @Test
     fun `missing features ignore disabled steps`() {
         val wf = workflow(tap(), loop(2, 1), Step(action = Action.DoubleTap(NormalizedPoint.Center), enabled = false))
-        assertEquals(setOf(ProFeature.SectionLoop), FeatureGate.missingFeatures(free, wf))
-        assertEquals(emptySet(), FeatureGate.missingFeatures(pro, wf))
+        assertEquals(setOf(Capability.SectionLoops), FeatureGate.missing(free, wf))
+        assertEquals(emptySet(), FeatureGate.missing(pro, wf))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.kingofflame.tapgo.core.model
 
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -48,6 +49,14 @@ sealed interface Action {
         val durationMs: Long = Limits.DEFAULT_SWIPE_DURATION_MS,
     ) : Action
 
+    /** Several fingers touch down together, e.g. for games that need two buttons at once. */
+    @Serializable
+    @SerialName("multi_tap")
+    data class MultiTap(
+        val points: List<NormalizedPoint>,
+        val durationMs: Long = Limits.DEFAULT_TAP_DURATION_MS,
+    ) : Action
+
     @Serializable
     @SerialName("long_press")
     data class LongPress(
@@ -93,7 +102,8 @@ sealed interface Action {
     data class Loop(val times: Int, val span: Int) : Action
 
     val isGesture: Boolean
-        get() = this is Tap || this is DoubleTap || this is Swipe || this is LongPress || this is Scroll
+        get() = this is Tap || this is DoubleTap || this is Swipe || this is LongPress || this is Scroll ||
+            this is MultiTap
 }
 
 @Serializable
@@ -131,6 +141,8 @@ data class Workflow(
     val cycleDelayMs: Long = 0,
     val createdAtMs: Long = 0,
     val updatedAtMs: Long = 0,
+    /** "Run until" rules; the run stops when any of them is met. */
+    val stopRules: List<StopCondition> = emptyList(),
 ) {
     val enabledGestureCount: Int get() = steps.count { it.enabled && it.action.isGesture }
 }

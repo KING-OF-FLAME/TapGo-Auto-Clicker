@@ -52,7 +52,10 @@ fun PrivacyScreen(onBack: () -> Unit) {
             SectionHeader("Stored on your device")
             Bullet("Workflows: names, step types, positions (as screen percentages), timings, repeat settings.")
             Bullet("Preferences: theme, safety limits, whether you accepted the Accessibility notice.")
-            Bullet("Purchase status cache so Pro works offline; ad frequency counters.")
+            Bullet("Chains, schedules and “run until” rules you create.")
+            Bullet("Run history: start and end time, duration, cycles, gestures, why a run stopped and which step failed.")
+            Bullet("Watch Me recordings: only the positions and timing of touches you make while recording.")
+            Bullet("Purchase status cache so your plan works offline; ad frequency counters.")
             Text(
                 "Uninstalling TapGo or clearing its storage deletes all of this. Exported files are saved only where you choose.",
                 style = MaterialTheme.typography.bodySmall,
@@ -60,7 +63,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             )
 
             SectionHeader("Accessibility service")
-            Bullet("Used only to perform the taps, swipes, holds and waits you set up and start, and to show floating controls.")
+            Bullet("Used only to perform the taps, swipes, holds and waits you set up and start (with Play, or a schedule you set), and to show floating controls.")
             Bullet("Does not read window content, record the screen, capture keystrokes or observe other apps.")
             Bullet("Nothing obtained through this permission is collected, transmitted or shared.")
 
@@ -83,7 +86,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
 
             SectionHeader("Your choices")
             Bullet("Ad privacy choices are available in Settings when required in your region.")
-            Bullet("Buying Remove Ads or Pro stops ad requests entirely.")
+            Bullet("Any plan, Remove Ads or an active 7-day ad pass stops ad requests entirely.")
             Bullet("You can withdraw Accessibility consent and turn the service off at any time.")
 
             Spacer(Modifier.height(Spacing.md))

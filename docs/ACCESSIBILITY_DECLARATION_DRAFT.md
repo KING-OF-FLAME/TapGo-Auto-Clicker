@@ -19,7 +19,7 @@ Current text:
 - Intro: *TapGo needs Android's Accessibility Service permission to perform the taps, swipes and holds that you set up. Please read how it is used before you continue.*
 - Why TapGo needs it: perform only the tap, double-tap, swipe, hold and wait steps you create and start yourself; show TapGo's floating controls and target markers over other apps.
 - What it can access: the ability to perform touch gestures at positions you choose; your screen size.
-- What TapGo never does: does not read, record or collect screen content or typing; never decides by itself what to press; no data obtained through this permission is collected, stored off-device or shared; automation never starts on its own.
+- What TapGo never does: does not read, record or collect screen content or typing; never decides by itself what to press; no data obtained through this permission is collected, stored off-device or shared; automation never starts on its own (only on Play or a schedule the user set). Watch Me records only the positions the user touches on TapGo's own layer while recording, to repeat them; kept on-device.
 - You stay in control: Stop button; decline and still browse/build; review anytime in Settings.
 
 ## Consistency checklist

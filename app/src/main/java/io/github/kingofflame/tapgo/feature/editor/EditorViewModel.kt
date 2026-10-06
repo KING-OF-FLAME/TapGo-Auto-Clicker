@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kingofflame.tapgo.AppContainer
+import io.github.kingofflame.tapgo.automation.BridgeEvent
 import io.github.kingofflame.tapgo.automation.PickKind
 import io.github.kingofflame.tapgo.automation.SessionRequest
+import io.github.kingofflame.tapgo.core.billing.Entitlements
 import io.github.kingofflame.tapgo.core.codec.WorkflowCodec
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Action
@@ -14,6 +16,7 @@ import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import io.github.kingofflame.tapgo.core.validation.ValidationIssue
 import io.github.kingofflame.tapgo.core.validation.WorkflowValidator
 import io.github.kingofflame.tapgo.data.SaveResult
@@ -29,7 +32,9 @@ data class EditorState(
     val draft: Workflow = EditorViewModel.newDraft(),
     val dirty: Boolean = false,
     val issues: List<ValidationIssue> = emptyList(),
-    val pro: Boolean = false,
+    val entitlements: Entitlements = Entitlements.Free,
+    /** The draft came from Watch Me and hasn't been saved yet. */
+    val fromRecording: Boolean = false,
 )
 
 sealed interface EditorEvent {
@@ -48,6 +53,7 @@ class EditorViewModel(
 ) : ViewModel() {
 
     private val workflowId: String? = savedState.get<String>("id")
+    private val fromRecording: Boolean = savedState.get<Boolean>("recording") == true
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
 
@@ -59,19 +65,35 @@ class EditorViewModel(
     init {
         viewModelScope.launch {
             val restored = savedState.get<String>(KEY_DRAFT)?.let(WorkflowCodec::decodeWorkflowOrNull)
+            val recorded = if (fromRecording && restored == null) container.takePendingRecording() else null
             val stored = workflowId?.let { container.workflowRepository.get(it) }
-            val draft = restored ?: stored ?: newDraft()
+            val draft = restored ?: recorded ?: stored ?: newDraft()
+            if (recorded != null) savedState[KEY_DRAFT] = WorkflowCodec.encodeWorkflow(recorded)
             _state.value = EditorState(
                 loaded = true,
                 isNew = stored == null,
                 draft = draft,
-                dirty = restored != null && restored != stored,
+                dirty = recorded != null || (restored != null && restored != stored),
+                fromRecording = fromRecording,
                 issues = WorkflowValidator.validate(draft),
-                pro = container.billing.entitlements.value.pro,
+                entitlements = container.billing.entitlements.value,
             )
         }
         viewModelScope.launch {
-            container.billing.entitlements.collect { e -> _state.update { it.copy(pro = e.pro) } }
+            container.billing.entitlements.collect { e -> _state.update { it.copy(entitlements = e) } }
+        }
+        viewModelScope.launch {
+            // Positions dragged on the floating overlay flow back into the open draft.
+            container.automationBridge.events.collect { event ->
+                if (event is BridgeEvent.WorkflowPositionsChanged && event.workflow.id == _state.value.draft.id) {
+                    val positions = WorkflowEditing.positionsOf(event.workflow)
+                    _state.update { s ->
+                        val draft = WorkflowEditing.applyPositions(s.draft, positions)
+                        savedState[KEY_DRAFT] = WorkflowCodec.encodeWorkflow(draft)
+                        s.copy(draft = draft, issues = WorkflowValidator.validate(draft))
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             container.automationBridge.pickResult.collect { result ->
@@ -97,6 +119,7 @@ class EditorViewModel(
     fun rename(name: String) = edit { it.copy(name = name.take(60)) }
     fun setRepeat(repeat: Repeat) = edit { it.copy(repeat = repeat) }
     fun setCycleDelay(ms: Long) = edit { it.copy(cycleDelayMs = ms) }
+    fun setStopRules(rules: List<StopCondition>) = edit { it.copy(stopRules = rules) }
     fun moveUp(index: Int) = edit { it.copy(steps = WorkflowEditing.moveUp(it.steps, index)) }
     fun moveDown(index: Int) = edit { it.copy(steps = WorkflowEditing.moveDown(it.steps, index)) }
     fun duplicate(index: Int) = edit { it.copy(steps = WorkflowEditing.duplicate(it.steps, index)) }
@@ -139,6 +162,7 @@ class EditorViewModel(
             is Action.Tap -> PickKind.Point to listOf(a.point)
             is Action.DoubleTap -> PickKind.Point to listOf(a.point)
             is Action.LongPress -> PickKind.Point to listOf(a.point)
+            is Action.MultiTap -> PickKind.Multi to a.points
             is Action.Swipe -> PickKind.Swipe to listOf(a.start, a.end)
             is Action.Scroll -> PickKind.Point to listOf(a.anchor)
             else -> return null
@@ -158,6 +182,7 @@ class EditorViewModel(
             is Action.Tap -> a.copy(point = points[0].clamped())
             is Action.DoubleTap -> a.copy(point = points[0].clamped())
             is Action.LongPress -> a.copy(point = points[0].clamped())
+            is Action.MultiTap -> if (points.size == a.points.size) a.copy(points = points.map { it.clamped() }) else a
             is Action.Swipe -> if (points.size >= 2) a.copy(start = points[0].clamped(), end = points[1].clamped()) else a
             is Action.Scroll -> a.copy(anchor = points[0].clamped())
             else -> a

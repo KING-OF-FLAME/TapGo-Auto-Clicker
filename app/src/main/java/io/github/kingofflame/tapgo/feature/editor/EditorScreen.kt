@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -33,9 +34,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.ToggleOff
+import androidx.compose.material.icons.rounded.ToggleOn
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -71,16 +72,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavController
 import io.github.kingofflame.tapgo.AppContainer
 import io.github.kingofflame.tapgo.core.engine.ExecutionPlan
+import io.github.kingofflame.tapgo.core.gate.Capability
 import io.github.kingofflame.tapgo.core.gate.FeatureGate
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
@@ -88,10 +89,15 @@ import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Step
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.model.WorkflowEditing
+import io.github.kingofflame.tapgo.core.stop.StopCondition
 import io.github.kingofflame.tapgo.ui.ActionText
+import io.github.kingofflame.tapgo.ui.components.PlanBadge
+import io.github.kingofflame.tapgo.ui.components.RunUntilCard
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
 import io.github.kingofflame.tapgo.ui.components.TapGoTopBar
+import io.github.kingofflame.tapgo.ui.components.UpgradeDialog
 import io.github.kingofflame.tapgo.ui.navigation.Routes
 import io.github.kingofflame.tapgo.ui.rememberAutomationLauncher
 import io.github.kingofflame.tapgo.ui.rememberWorkflowRunner
@@ -108,15 +114,17 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var proMessage by remember { mutableStateOf<String?>(null) }
+    var upgradeFor by remember { mutableStateOf<Capability?>(null) }
     var preview by remember { mutableStateOf(false) }
     val openSession = rememberAutomationLauncher(nav)
-    val runWorkflow = rememberWorkflowRunner(nav) { proMessage = "This workflow uses Pro steps." }
+    val runWorkflow = rememberWorkflowRunner(nav) { missing ->
+        upgradeFor = missing.maxByOrNull { it.tier }
+    }
 
     LaunchedEffect(event) {
         when (val e = event) {
             EditorEvent.Saved -> snackbar.showSnackbar("Workflow saved.")
-            EditorEvent.LimitReached -> proMessage =
-                "The free plan holds ${FeatureGate.FREE_MAX_SAVED_WORKFLOWS} saved workflows. Pro unlocks unlimited workflows."
+            EditorEvent.LimitReached -> upgradeFor = Capability.UnlimitedWorkflows
             is EditorEvent.Message -> snackbar.showSnackbar(e.text)
             null -> Unit
         }
@@ -134,7 +142,14 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
 
     Scaffold(
         topBar = {
-            TapGoTopBar(if (state.isNew) "New workflow" else "Edit workflow", onBack = { back() }) {
+            TapGoTopBar(
+                when {
+                    state.fromRecording && state.isNew -> "Review recording"
+                    state.isNew -> "New workflow"
+                    else -> "Edit workflow"
+                },
+                onBack = { back() },
+            ) {
                 IconButton(onClick = { preview = true }) { Icon(Icons.Rounded.Visibility, contentDescription = "Preview sequence") }
                 IconButton(onClick = vm::save) { Icon(Icons.Rounded.Check, contentDescription = "Save workflow") }
             }
@@ -175,8 +190,10 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             onDuplicate = vm::duplicate,
             onDelete = vm::delete,
             onAdd = { action ->
-                if (!vm.add(action)) proMessage = "${ActionText.title(action)} is a Pro step."
+                if (!vm.add(action)) upgradeFor = FeatureGate.capabilityFor(action)
             },
+            onStopRules = vm::setStopRules,
+            onUpgrade = { upgradeFor = it },
             onEnableAll = vm::enableAll,
             defaultLoop = vm::defaultLoop,
             onRepeat = vm::setRepeat,
@@ -211,6 +228,9 @@ fun EditorScreen(nav: NavController, container: AppContainer) {
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
     }
+    upgradeFor?.let { capability ->
+        UpgradeDialog(capability, onDismiss = { upgradeFor = null }, onSeePlans = { upgradeFor = null; nav.navigate(Routes.PRO) })
+    }
     proMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { proMessage = null },
@@ -240,6 +260,8 @@ private fun EditorContent(
     defaultLoop: () -> Action.Loop,
     onRepeat: (Repeat) -> Unit,
     onCycleDelay: (Long) -> Unit,
+    onStopRules: (List<StopCondition>) -> Unit,
+    onUpgrade: (Capability) -> Unit,
 ) {
     val steps = state.draft.steps
     LazyColumn(
@@ -247,6 +269,18 @@ private fun EditorContent(
         contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        if (state.fromRecording && state.isNew) {
+            item {
+                TapGoCard(container = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text("Do it once. TapGo does the repetition.", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Here is what Watch Me captured. Adjust the waits, delete or reorder steps, choose how often it " +
+                            "repeats and give it a name — then Save, or Run to try it.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
         item {
             OutlinedTextField(
                 value = state.draft.name,
@@ -297,7 +331,7 @@ private fun EditorContent(
                 step = step,
                 count = steps.size,
                 hasIssue = state.issues.any { it.stepIndex == index },
-                locked = !state.pro && FeatureGate.isProAction(step.action),
+                locked = !FeatureGate.canUseAction(state.entitlements, step.action),
                 onClick = { onEdit(index) },
                 onToggle = { onToggle(index) },
                 onMoveUp = { onMoveUp(index) },
@@ -309,23 +343,28 @@ private fun EditorContent(
         item {
             SectionHeader("Add step")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                val center = NormalizedPoint.Center
-                val options: List<Pair<Action, Boolean>> = listOf(
-                    Action.Tap(center) to false,
-                    Action.Swipe(NormalizedPoint(0.5f, 0.7f), NormalizedPoint(0.5f, 0.3f)) to false,
-                    Action.Scroll() to false,
-                    Action.LongPress(center) to false,
-                    Action.Wait(1_000) to false,
-                    Action.DoubleTap(center) to true,
-                    defaultLoop() to true,
+                // Each new step starts at a different spot so markers don't stack on top of each other.
+                val center = WorkflowEditing.staggeredPoint(steps.size)
+                val options: List<Action> = listOf(
+                    Action.Tap(center),
+                    Action.Swipe(NormalizedPoint(center.x, 0.7f), NormalizedPoint(center.x, 0.3f)),
+                    Action.Scroll(anchor = NormalizedPoint(center.x, 0.5f)),
+                    Action.LongPress(center),
+                    Action.Wait(1_000),
+                    Action.DoubleTap(center),
+                    Action.MultiTap(listOf(NormalizedPoint(0.35f, center.y), NormalizedPoint(0.65f, center.y))),
+                    defaultLoop(),
                 )
-                options.forEach { (action, pro) ->
+                options.forEach { action ->
+                    val requiredPlan = FeatureGate.capabilityFor(action)
+                        ?.takeUnless { FeatureGate.has(state.entitlements, it) }
+                        ?.tier
                     AssistChip(
                         onClick = { onAdd(action) },
                         label = { Text(ActionText.title(action)) },
                         leadingIcon = { Icon(ActionText.icon(action), null, Modifier.size(AssistChipDefaults.IconSize)) },
-                        trailingIcon = if (pro && !state.pro) {
-                            { Icon(Icons.Rounded.WorkspacePremium, "Pro", Modifier.size(AssistChipDefaults.IconSize)) }
+                        trailingIcon = if (requiredPlan != null) {
+                            { PlanBadge(requiredPlan) }
                         } else {
                             null
                         },
@@ -335,6 +374,7 @@ private fun EditorContent(
             }
         }
         item { RepeatCard(state.draft, onRepeat, onCycleDelay) }
+        item { RunUntilCard(state.draft.stopRules, state.entitlements, onStopRules, onUpgrade) }
         item { Spacer(Modifier.height(Spacing.xxl)) }
     }
 }
@@ -375,7 +415,7 @@ private fun StepCard(
                     Text("${index + 1}. ${ActionText.title(step.action)}", style = MaterialTheme.typography.titleSmall)
                     if (locked) {
                         Spacer(Modifier.width(Spacing.xs))
-                        Icon(Icons.Rounded.WorkspacePremium, "Pro step", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        FeatureGate.capabilityFor(step.action)?.let { PlanBadge(it.tier) }
                     }
                 }
                 Text(

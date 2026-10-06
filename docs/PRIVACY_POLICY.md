@@ -2,7 +2,7 @@
 
 _Effective date: 30 September 2026_
 
-This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we") handles information. TapGo is developed by the owner of the `king-of-flame` GitHub account ("the developer"). Contact: **support@example.com** _(owner: replace before publishing)_.
+This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we") handles information. TapGo is developed by the owner of the `king-of-flame` GitHub account ("the developer"). Contact: **mr.yashraj5233@gmail.com**.
 
 ## Summary
 - No account, no sign-in, and no TapGo servers. We do not operate any backend.
@@ -17,7 +17,6 @@ This policy explains how the Android app **TapGo - Auto Clicker** ("TapGo", "we"
 | Workflows (names, step types, on-screen positions stored as percentages, timings, repeat settings) | Run and edit your automations | No. Only if **you** export a file, which is saved where you choose. |
 | Preferences (theme, safety limits, Quick Auto Click settings, whether you accepted the Accessibility notice) | App behaviour | No |
 | Cached purchase status | Keep Pro/Remove Ads working offline | No |
-| Ad frequency counters (number of finished runs, last ad time) | Limit how often ads appear | No |
 
 This data is removed when you uninstall TapGo or clear its storage. Android backup and device-transfer are disabled for TapGo.
 
@@ -26,7 +25,7 @@ TapGo uses Android's AccessibilityService API **only** to:
 1. perform the tap, double-tap, swipe, hold and wait steps that you create and explicitly start; and
 2. display TapGo's floating Play/Pause/Stop controls and target markers.
 
-The service is configured so that it **cannot retrieve window content** and receives no accessibility events. TapGo does not read what is on your screen, does not record the screen or keystrokes, does not observe which apps you use, and never decides on its own what to press. **No data obtained through the Accessibility Service is collected, stored off your device, or shared with anyone.** Automation never starts automatically. You are shown this explanation in the app and must agree before TapGo opens Android's Accessibility settings; you can decline or withdraw consent and switch the service off at any time.
+The service is configured so that it **cannot retrieve window content** and receives no accessibility events. TapGo does not read what is on your screen, does not record the screen or keystrokes, does not observe which apps you use, and never decides on its own what to press. **No data obtained through the Accessibility Service is collected, stored off your device, or shared with anyone.** Automation never starts by itself: it starts only when you press Play, or at a time you set yourself with Scheduled start (which you can turn off at any time). The optional Watch Me recorder notes only where you touch TapGo's own recording layer, only while you are recording, so it can repeat those touches; the recording is saved as a workflow on your device and never leaves it. Run history (when each run started and ended, how long it took, how many cycles and gestures it completed, why it stopped and, for failures, which step failed), workflow chains, schedules and "run until" rules are also stored only on your device. A battery-level stop rule reads the battery percentage on the device only. If you allow notifications, TapGo only uses them to tell you that a scheduled run was skipped. You are shown this explanation in the app and must agree before TapGo opens Android's Accessibility settings; you can decline or withdraw consent and switch the service off at any time.
 
 ## 3. Advertising (Google AdMob and User Messaging Platform)
 If you have not purchased *Remove Ads* or *Pro*, TapGo shows ads provided by Google AdMob on some in-app screens (a native ad card on Home and banners on a few other screens). TapGo does not show full-screen ads. Ads are never shown in the floating controls, over other apps, or while automation is running.

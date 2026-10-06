@@ -27,6 +27,11 @@ sealed interface PixelGesture {
         override val totalDurationMs: Long get() = durationMs * 2 + gapMs
     }
 
+    /** Several fingers pressing at the same time for [durationMs]. */
+    data class MultiPress(val points: List<Pair<Float, Float>>, val durationMs: Long) : PixelGesture {
+        override val totalDurationMs: Long get() = durationMs
+    }
+
     data class Stroke(
         val startX: Float,
         val startY: Float,
@@ -47,6 +52,9 @@ enum class DispatchResult {
 
     /** The gesture could not be submitted at all — typically the service is no longer connected. */
     Rejected,
+
+    /** This device can't perform the gesture, e.g. more simultaneous fingers than it supports. */
+    Unsupported,
 }
 
 /** Boundary between the platform-independent engine and the Android AccessibilityService. */

@@ -24,7 +24,7 @@ Policy and programs → **App content** → App access → **All functionality i
 App content → **Ads** → **Yes, my app contains ads** → Save.
 
 ## 5. Privacy policy URL 🧑
-App content → **Privacy policy** → `https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html` → Save.
+App content → **Privacy policy** → `https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239` → Save.
 
 ## 6. Data safety 🧑
 App content → **Data safety** → Start → follow `DATA_SAFETY_DRAFT.md` exactly (collects & shares: approximate location, app interactions, diagnostics, other performance, device IDs; collects purchase history; encrypted in transit: Yes) → Preview → Submit.
@@ -54,7 +54,7 @@ Open each product → Purchase option → Price → **Set prices** → India **�
 Play Console home (account level) → **Settings → License testing** → add tester Gmail list → Save.
 
 ## 14. Store listing metadata 🧑/🤖
-Grow users → Store presence → **Main store listing**: App name, Short description, Full description ← `fastlane/metadata/android/en-US/*.txt`. Store settings: Category **Tools**, email, website `https://king-of-flame.github.io/TapGo-Auto-Clicker/`.
+Grow users → Store presence → **Main store listing**: App name, Short description, Full description ← `fastlane/metadata/android/en-US/*.txt`. Store settings: Category **Tools**, email, website (optional, leave empty for now).
 
 ## 15. Icon 🧑/🤖
 Main store listing → App icon → `branding/export/play-icon-512.png` (512×512, 32-bit PNG, ≤1 MB).

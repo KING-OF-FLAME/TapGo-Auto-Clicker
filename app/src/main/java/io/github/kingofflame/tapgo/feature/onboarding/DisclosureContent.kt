@@ -48,16 +48,19 @@ object DisclosureCopy {
     val why = listOf(
         "Perform only the tap, double-tap, swipe, hold and wait steps you create and start yourself.",
         "Show TapGo's floating Play / Pause / Stop controls and your target markers over other apps.",
+        "Watch Me (optional): while you record, catch your own taps and swipes on TapGo's layer, perform them " +
+            "for you, and save them as steps.",
     )
     val access = listOf(
         "The ability to perform touch gestures on your screen, at the positions you choose.",
         "Your screen size, so saved positions land in the right place.",
     )
     val never = listOf(
-        "TapGo does not read, record or collect what is on your screen or what you type.",
+        "TapGo does not read or collect what is on your screen or what you type. Watch Me records only where " +
+            "you touch, only while you record, and keeps it on your device.",
         "TapGo never decides by itself what to press — it only replays your configured steps.",
         "No data obtained through this permission is collected, stored off your device or shared.",
-        "Automation never starts on its own; you press Play every time.",
+        "Automation never starts on its own: you press Play, or you set a schedule yourself (and can turn it off anytime).",
     )
     val control = listOf(
         "Stop any run instantly with the red Stop button, or by turning the service off.",

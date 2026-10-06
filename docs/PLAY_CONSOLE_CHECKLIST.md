@@ -8,7 +8,7 @@ Legend: 🧑 = must be done manually by the owner in Play Console · 🤖 = can 
 - [ ] 🧑 Package name set by first upload: `io.github.kingofflame.tapgo` (permanent)
 
 ## App content (Policy → App content)
-- [ ] 🧑 Privacy policy URL: `https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html` (deploy `/site` first)
+- [ ] 🧑 Privacy policy URL: `https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239`
 - [ ] 🧑 App access: "All functionality available without special access" + reviewer instructions from `REVIEWER_NOTES.md`
 - [ ] 🧑 Ads: **Yes, contains ads** (`ADS_DECLARATION_DRAFT.md`)
 - [ ] 🧑 Content rating questionnaire → Category "Utility, Productivity, Communication, or Other"; answer No to violence/sexual/drugs/gambling; "Users can interact"? No; "Shares location"? No; "Digital purchases"? Yes. Expect Everyone / PEGI 3 / IARC 3+.

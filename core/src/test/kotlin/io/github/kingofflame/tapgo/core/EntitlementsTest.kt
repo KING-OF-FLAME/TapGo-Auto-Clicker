@@ -4,6 +4,7 @@ import io.github.kingofflame.tapgo.core.billing.CachedEntitlements
 import io.github.kingofflame.tapgo.core.billing.EntitlementReconciler
 import io.github.kingofflame.tapgo.core.billing.EntitlementResolver
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.billing.Tier
 import io.github.kingofflame.tapgo.core.billing.ProductIds
 import io.github.kingofflame.tapgo.core.billing.PurchaseRecord
 import io.github.kingofflame.tapgo.core.billing.PurchaseStatus
@@ -66,7 +67,7 @@ class EntitlementsTest {
     @Test
     fun `offline uses cache and flags staleness after grace`() {
         val reconciler = EntitlementReconciler(offlineGraceMs = 100)
-        val cache = CachedEntitlements(Entitlements(pro = true), verifiedAtMs = 1_000)
+        val cache = CachedEntitlements(Entitlements.lifetime(Tier.Pro), verifiedAtMs = 1_000)
         val fresh = reconciler.onPlayUnavailable(cache, nowMs = 1_050)
         assertTrue(fresh.entitlements.pro)
         assertFalse(fresh.stale)

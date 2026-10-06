@@ -76,6 +76,7 @@ android {
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$testBannerId\"")
             buildConfigField("String", "ADMOB_NATIVE_ID", "\"$testNativeId\"")
             buildConfigField("boolean", "ADS_TEST_MODE", "true")
+            buildConfigField("boolean", "DEBUG_UNLOCK_PRO", "true")
         }
         release {
             isMinifyEnabled = true
@@ -90,6 +91,7 @@ android {
                 "\"${if (hasProductionAds) prodNativeId.orEmpty() else testNativeId}\"",
             )
             buildConfigField("boolean", "ADS_TEST_MODE", (!hasProductionAds).toString())
+            buildConfigField("boolean", "DEBUG_UNLOCK_PRO", "false")
         }
     }
 
@@ -181,6 +183,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

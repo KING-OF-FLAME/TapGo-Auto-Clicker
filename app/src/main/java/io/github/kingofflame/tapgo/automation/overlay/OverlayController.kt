@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -21,12 +22,14 @@ import android.widget.TextView
 import io.github.kingofflame.tapgo.R
 import io.github.kingofflame.tapgo.automation.PickKind
 import io.github.kingofflame.tapgo.automation.ScreenMetrics
+import io.github.kingofflame.tapgo.core.engine.PixelGesture
 import io.github.kingofflame.tapgo.core.engine.RunOutcome
 import io.github.kingofflame.tapgo.core.engine.RunState
 import io.github.kingofflame.tapgo.core.engine.ScreenSize
 import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.NormalizedPoint
 import io.github.kingofflame.tapgo.core.model.QuickTarget
+import io.github.kingofflame.tapgo.core.model.Recording
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.newId
 import kotlin.math.abs
@@ -53,15 +56,30 @@ internal class OverlayController(
 
         /** Quick mode: switch to the next tap interval preset. */
         fun onCycleInterval()
+
+        /** Run mode: the user dragged workflow markers to new positions (not running). */
+        fun onTargetsMoved(positions: Map<String, List<NormalizedPoint>>)
+
+        /** Record mode: the user's touch was captured; perform it so the app underneath reacts. */
+        fun onRecordedGesture(action: Action)
+
+        /** Record mode: the user pressed ✓. */
+        fun onSaveRecording(recording: Recording)
     }
 
-    enum class Mode { Quick, Run, Pick }
+    enum class Mode { Quick, Run, Pick, Record }
 
     private class Target(
         val id: String,
         val swipe: Boolean,
         val points: MutableList<NormalizedPoint>,
         var enabled: Boolean,
+        /** Workflow step number shown on the marker (Run mode); null = numbered by position. */
+        val label: String? = null,
+        /** Scroll handles move together: the scroll keeps its direction and distance. */
+        val scroll: Boolean = false,
+        /** Multi-finger tap: every point is its own finger, numbered on the marker. */
+        val multi: Boolean = false,
     )
 
     private class Handle(
@@ -86,6 +104,48 @@ internal class OverlayController(
     private var running = false
     private var paused = false
     private var statusLine = ""
+
+    /** Run mode: markers are draggable only while the user is explicitly adjusting them. */
+    private var adjusting = false
+
+    /** Set when Play is pressed so markers stop catching touches before the first gesture lands. */
+    private var lockedForRun = false
+
+    /** Run mode: target id for each workflow step index (null for waits, loops and disabled steps). */
+    private var stepTargetIds: List<String?> = emptyList()
+
+    /** Target whose step is executing (or ran last) in the current run, highlighted on screen. */
+    private var activeTargetId: String? = null
+
+    /** Record mode: full-screen layer that catches the user's touches while Watch Me records. */
+    private var captureView: View? = null
+    private var captureParams: WindowManager.LayoutParams? = null
+    private var recording: Recording? = null
+
+    /**
+     * Watch Me replays each captured touch through the accessibility API. Until the recording layer
+     * is really hidden, that replay could land on the layer itself and be recorded again, so the
+     * layer ignores touches while a replay is in flight and briefly afterwards.
+     */
+    private var replaying = false
+    private var replayQuietUntil = 0L
+
+    /** Where the replay in flight touches the screen; only touches there can be its echo. */
+    private var replayPoints: List<Pair<Float, Float>> = emptyList()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val restoreCaptureLayer = Runnable { restoreCapture() }
+
+    /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
+    private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
+
+    /** Chain progress, e.g. "Chain 2/3"; null when not running a chain. */
+    private var chainLabel: String? = null
+    private var chainActive = false
+    private var chainPaused = false
+
+    /** Where the user last dragged the controller, kept while a chain swaps workflows. */
+    private var lastControllerX: Int? = null
+    private var lastControllerY: Int? = null
 
     /** Shown on the speed button in Quick mode, e.g. "0.5s". */
     var intervalLabel: String = ""
@@ -115,14 +175,20 @@ internal class OverlayController(
     fun showRun(workflow: Workflow) {
         dismiss()
         mode = Mode.Run
-        workflow.steps.filter { it.enabled }.forEach { step ->
+        stepTargetIds = workflow.steps.map { step ->
+            step.id.takeIf { step.enabled && step.action.isGesture }
+        }
+        workflow.steps.forEachIndexed { index, step ->
+            if (!step.enabled) return@forEachIndexed
+            val n = (index + 1).toString()
             when (val a = step.action) {
-                is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true)
-                is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true)
+                is Action.Tap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.DoubleTap -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.LongPress -> targets += Target(step.id, false, mutableListOf(a.point), true, n)
+                is Action.MultiTap -> targets += Target(step.id, false, a.points.toMutableList(), true, n, multi = true)
+                is Action.Swipe -> targets += Target(step.id, true, mutableListOf(a.start, a.end), true, n)
                 is Action.Scroll -> a.path().let { (start, end) ->
-                    targets += Target(step.id, true, mutableListOf(start, end), true)
+                    targets += Target(step.id, true, mutableListOf(start, end), true, n, scroll = true)
                 }
                 is Action.Wait, is Action.Loop -> Unit
             }
@@ -136,15 +202,87 @@ internal class OverlayController(
         mode = Mode.Pick
         val initial = when (kind) {
             PickKind.Point -> listOf(points.firstOrNull() ?: NormalizedPoint.Center)
+            PickKind.Multi -> points.ifEmpty { listOf(NormalizedPoint(0.4f, 0.5f), NormalizedPoint(0.6f, 0.5f)) }
             PickKind.Swipe -> listOf(
                 points.getOrNull(0) ?: NormalizedPoint(0.5f, 0.7f),
                 points.getOrNull(1) ?: NormalizedPoint(0.5f, 0.3f),
             )
         }
-        targets += Target(newId(), kind == PickKind.Swipe, initial.toMutableList(), true)
+        targets += Target(newId(), kind == PickKind.Swipe, initial.toMutableList(), true, multi = kind == PickKind.Multi)
         statusLine = context.getString(R.string.overlay_status_pick)
         attachAll()
     }
+
+    /** Watch Me: records the user's own touches and replays each one straight away. */
+    @SuppressLint("ClickableViewAccessibility")
+    fun showRecord() {
+        dismiss()
+        mode = Mode.Record
+        val rec = Recording()
+        recording = rec
+        statusLine = context.getString(R.string.overlay_status_recording, 0)
+        val view = View(context).apply {
+            contentDescription = context.getString(R.string.overlay_record_hint)
+            setBackgroundColor(0x14FF5A1F) // faint tint so it's obvious recording is on
+        }
+        var downX = 0f
+        var downY = 0f
+        var downAt = 0L
+        var moved = 0f
+        var ignoring = false
+        view.setOnTouchListener { _, e ->
+            val size = screen()
+            val diagonal = kotlin.math.hypot(size.widthPx.toFloat(), size.heightPx.toFloat()).coerceAtLeast(1f)
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                val echoWindow = replaying || SystemClock.uptimeMillis() < replayQuietUntil
+                val slop = context.dp(32f)
+                ignoring = echoWindow && replayPoints.any { (x, y) -> kotlin.math.hypot(e.rawX - x, e.rawY - y) < slop }
+            }
+            if (ignoring) {
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) ignoring = false
+                return@setOnTouchListener true
+            }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    downAt = e.eventTime
+                    moved = 0f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val d = kotlin.math.hypot(e.rawX - downX, e.rawY - downY) / diagonal * 1.41f
+                    if (d > moved) moved = d
+                }
+                MotionEvent.ACTION_UP -> {
+                    val action = rec.add(
+                        size.toNormalized(downX, downY),
+                        size.toNormalized(e.rawX, e.rawY),
+                        downAt,
+                        e.eventTime,
+                        moved,
+                    )
+                    if (action == null) {
+                        listener.onMessage(context.getString(R.string.overlay_record_full))
+                    } else {
+                        listener.onRecordedGesture(action)
+                    }
+                    statusLine = context.getString(R.string.overlay_status_recording, rec.gestureCount)
+                    renderController()
+                }
+            }
+            true
+        }
+        val params = baseParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = true)
+        if (safeAdd(view, params)) {
+            captureView = view
+            captureParams = params
+        }
+        buildController()
+        listener.onMessage(context.getString(R.string.overlay_record_hint))
+    }
+
+    /** The Watch Me recording in progress, if any (used by the ✓ button and instrumented tests). */
+    fun currentRecording(): Recording? = recording
 
     fun currentQuickTargets(): List<QuickTarget> = targets.map {
         if (it.swipe) {
@@ -158,32 +296,190 @@ internal class OverlayController(
         val wasRunning = running
         running = state is RunState.Active
         paused = (state as? RunState.Active)?.paused == true
+        if (state is RunState.Active) {
+            targetIdForStep(state.stepIndex)?.let { setActiveTarget(it) }
+        } else {
+            restoreAfterGesture()
+            setActiveTarget(null)
+        }
         statusLine = when (state) {
             RunState.Idle -> context.getString(R.string.overlay_status_ready)
             is RunState.Active -> if (state.paused) {
                 context.getString(R.string.overlay_status_paused)
             } else {
-                context.getString(R.string.overlay_status_running, state.gesturesPerformed)
+                val active = targets.firstOrNull { it.id == activeTargetId }
+                if (active == null) {
+                    context.getString(R.string.overlay_status_running, state.gesturesPerformed)
+                } else {
+                    val (current, total) = when (mode) {
+                        Mode.Run -> (active.label ?: "?") to stepTargetIds.size
+                        else -> (targets.indexOf(active) + 1).toString() to targets.size
+                    }
+                    context.getString(R.string.overlay_status_running_step, current, total, state.gesturesPerformed)
+                }
             }
             is RunState.Finished -> when (state.outcome) {
                 RunOutcome.Completed -> context.getString(R.string.overlay_status_done)
                 else -> context.getString(R.string.overlay_status_stopped)
             }
         }
-        if (wasRunning != running) updateHandleTouchability()
+        val wasLocked = lockedForRun
+        if (!running) lockedForRun = false
+        if (wasRunning != running || wasLocked != lockedForRun) updateHandleTouchability()
         renderController()
     }
 
+    /**
+     * Hides every TapGo window the gesture would pass through, so the target app receives an
+     * un-obscured touch. Many apps (dating, reading, banking) drop touches that arrive under another
+     * window, even a transparent one. A window only stops counting when it is both pass-through and
+     * fully transparent. Returns true if anything was hidden; the caller must give the system a frame
+     * to apply it before dispatching, then call [restoreAfterGesture].
+     */
+    fun hideFor(gesture: PixelGesture): Boolean {
+        restoreAfterGesture()
+        if (mode == null) return false
+        // Each finger's path as a segment; a press is a zero-length segment.
+        val segments: List<FloatArray> = when (gesture) {
+            is PixelGesture.Press -> listOf(floatArrayOf(gesture.x, gesture.y, gesture.x, gesture.y))
+            is PixelGesture.DoublePress -> listOf(floatArrayOf(gesture.x, gesture.y, gesture.x, gesture.y))
+            is PixelGesture.MultiPress -> gesture.points.map { (x, y) -> floatArrayOf(x, y, x, y) }
+            is PixelGesture.Stroke -> listOf(floatArrayOf(gesture.startX, gesture.startY, gesture.endX, gesture.endY))
+        }
+        fun hits(left: Float, top: Float, right: Float, bottom: Float) = segments.any { (x1, y1, x2, y2) ->
+            segmentHitsRect(x1, y1, x2, y2, left, top, right, bottom)
+        }
+        linesView?.let { view -> linesParams?.let { hide(view, it) } }
+        captureView?.let { view ->
+            captureParams?.let {
+                hide(view, it)
+                replaying = true
+                replayPoints = segments.map { (x1, y1) -> x1 to y1 }
+                // Bring the recording layer back as soon as the replayed gesture has physically
+                // ended, without waiting for Android's (sometimes slow) completion callback, so the
+                // user's next touch is recorded.
+                handler.removeCallbacks(restoreCaptureLayer)
+                handler.postDelayed(restoreCaptureLayer, settleMsAfterHide() + gesture.totalDurationMs + 80L)
+            }
+        }
+        handles.forEach { h ->
+            val left = h.params.x.toFloat()
+            val top = h.params.y.toFloat()
+            if (hits(left, top, left + markerSize, top + markerSize)) hide(h.view, h.params)
+        }
+        val panel = controller
+        val panelParams = controllerParams
+        if (panel != null && panelParams != null) {
+            val w = panel.width.toFloat()
+            val h = panel.height.toFloat()
+            // Gravity END: x is measured from the right edge.
+            val left = screen().widthPx - panelParams.x - w
+            val top = panelParams.y.toFloat()
+            if (hits(left, top, left + w, top + h)) hide(panel, panelParams)
+        }
+        return hiddenForGesture.isNotEmpty()
+    }
+
+    /** Brings back the windows hidden by [hideFor]. Safe to call at any time. */
+    fun restoreAfterGesture() {
+        hiddenForGesture.forEach { (view, params, flags) ->
+            params.alpha = 1f
+            params.flags = flags
+            safeUpdate(view, params)
+        }
+        hiddenForGesture.clear()
+        endReplay()
+    }
+
+    /** Restores only the Watch Me layer (the replay itself keeps running to completion). */
+    private fun restoreCapture() {
+        val view = captureView ?: return
+        val entry = hiddenForGesture.firstOrNull { it.first === view } ?: return
+        entry.second.alpha = 1f
+        entry.second.flags = entry.third
+        safeUpdate(view, entry.second)
+        hiddenForGesture.remove(entry)
+        endReplay()
+    }
+
+    private fun endReplay() {
+        handler.removeCallbacks(restoreCaptureLayer)
+        if (replaying) {
+            replaying = false
+            replayQuietUntil = SystemClock.uptimeMillis() + REPLAY_QUIET_MS
+        }
+    }
+
+    /**
+     * How long to let the window changes from [hideFor] reach the input system before dispatching.
+     * Hiding the full-screen recording layer needs a little longer on slow devices.
+     */
+    fun settleMsAfterHide(): Long = if (replaying) 150L else 48L
+
+    private fun hide(view: View, params: WindowManager.LayoutParams) {
+        if (!view.isAttachedToWindow) return
+        hiddenForGesture += Triple(view, params, params.flags)
+        params.alpha = 0f
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        safeUpdate(view, params)
+    }
+
+    private fun targetIdForStep(stepIndex: Int): String? {
+        if (stepIndex < 0) return null
+        return when (mode) {
+            Mode.Run -> stepTargetIds.getOrNull(stepIndex)
+            // Quick sessions are built as [gesture, wait] per target, in target order.
+            Mode.Quick -> targets.getOrNull(stepIndex / 2)?.takeIf { it.enabled }?.id
+            else -> null
+        }
+    }
+
+    private fun setActiveTarget(id: String?) {
+        if (activeTargetId == id) return
+        activeTargetId = id
+        handles.forEach { it.view.active = it.target.id == id }
+        refreshLines()
+    }
+
+    /**
+     * Shows chain progress above the step status and keeps Pause/Stop visible between the chain's
+     * workflows. Null clears it.
+     */
+    fun setChainLabel(label: String?, active: Boolean = false, paused: Boolean = false) {
+        chainLabel = label
+        chainActive = label != null && active
+        chainPaused = paused
+        updateHandleTouchability()
+        renderController()
+    }
+
+    /** A run or a chain is in progress (a chain stays busy during its delays between workflows). */
+    private val busy: Boolean get() = running || chainActive
+    private val showPaused: Boolean get() = if (chainActive) chainPaused else paused
+
     fun dismiss() {
+        restoreAfterGesture()
+        controllerParams?.let {
+            lastControllerX = it.x
+            lastControllerY = it.y
+        }
         handles.forEach { safeRemove(it.view) }
         handles.clear()
         linesView?.let(::safeRemove)
         linesView = null
         controller?.let(::safeRemove)
         controller = null
+        captureView?.let(::safeRemove)
+        captureView = null
+        captureParams = null
+        recording = null
         targets.clear()
+        stepTargetIds = emptyList()
+        activeTargetId = null
         mode = null
         collapsed = false
+        adjusting = false
+        lockedForRun = false
         running = false
         paused = false
     }
@@ -255,25 +551,43 @@ internal class OverlayController(
         buildController()
     }
 
-    private fun handleTouchable(): Boolean = when (mode) {
-        Mode.Quick -> !running
+    private fun handleTouchable(): Boolean = !lockedForRun && when (mode) {
+        Mode.Quick -> !busy
         Mode.Pick -> true
-        Mode.Run, null -> false
+        Mode.Run -> adjusting && !busy
+        Mode.Record -> false
+        null -> false
     }
+
+    /**
+     * Makes every marker pass touches through immediately. Call right before starting a run; the
+     * window change is applied asynchronously, so the caller waits briefly before the first gesture.
+     */
+    fun lockMarkersForRun() {
+        lockedForRun = true
+        updateHandleTouchability()
+    }
+
+    /** Current marker positions keyed by target (workflow step) id. */
+    fun currentPositions(): Map<String, List<NormalizedPoint>> = targets.associate { it.id to it.points.toList() }
 
     private fun attachHandles(target: Target) {
         val size = screen()
         val number = targets.indexOf(target) + 1
+        val base = target.label ?: number.toString()
         target.points.forEachIndexed { index, point ->
             val label = when {
-                !target.swipe -> number.toString()
-                index == 0 -> number.toString()
-                else -> "$number›"
+                // Pick mode numbers each finger; Run mode shows the step number on every finger.
+                target.multi -> if (target.label == null) "${index + 1}" else base
+                !target.swipe -> base
+                index == 0 -> base
+                else -> "$base›"
             }
             val accent = context.getColor(if (target.swipe) R.color.overlay_swipe else R.color.overlay_accent)
             val view = TargetMarkerView(context, label, accent).apply {
                 markerEnabled = target.enabled
-                passive = mode == Mode.Run
+                active = target.id == activeTargetId
+                passive = !handleTouchable()
                 contentDescription = context.getString(R.string.overlay_target, number)
             }
             val params = baseParams(markerSize, markerSize, handleTouchable()).apply {
@@ -312,7 +626,9 @@ internal class OverlayController(
                         handle.params.x = (startX + dx.toInt()).coerceIn(-half, size.widthPx - 1 - half)
                         handle.params.y = (startY + dy.toInt()).coerceIn(-half, size.heightPx - 1 - half)
                         safeUpdate(v, handle.params)
+                        val before = handle.target.points[handle.pointIndex]
                         commit(handle, size)
+                        if (handle.target.scroll) moveScrollPartner(handle, before, size)
                         refreshLines()
                     }
                 }
@@ -331,6 +647,31 @@ internal class OverlayController(
         val half = markerSize / 2f
         handle.target.points[handle.pointIndex] =
             size.toNormalized(handle.params.x + half, handle.params.y + half)
+    }
+
+    /** Run mode: unlock markers for dragging, or lock them again and report the new positions. */
+    private fun setAdjusting(on: Boolean) {
+        if (mode != Mode.Run || busy || adjusting == on) return
+        adjusting = on
+        statusLine = context.getString(if (on) R.string.overlay_status_adjust else R.string.overlay_status_ready)
+        updateHandleTouchability()
+        renderController()
+        if (!on) listener.onTargetsMoved(currentPositions())
+    }
+
+    /** Keeps a scroll's two handles the same distance apart by moving the other one by the same delta. */
+    private fun moveScrollPartner(handle: Handle, before: NormalizedPoint, size: ScreenSize) {
+        val after = handle.target.points[handle.pointIndex]
+        val dx = after.x - before.x
+        val dy = after.y - before.y
+        handles.filter { it.target === handle.target && it !== handle }.forEach { other ->
+            val p = other.target.points[other.pointIndex]
+            val moved = NormalizedPoint(p.x + dx, p.y + dy).clamped()
+            other.target.points[other.pointIndex] = moved
+            other.params.x = (size.toPixelX(moved.x) - markerSize / 2f).toInt()
+            other.params.y = (size.toPixelY(moved.y) - markerSize / 2f).toInt()
+            safeUpdate(other.view, other.params)
+        }
     }
 
     private fun toggle(target: Target) {
@@ -359,6 +700,7 @@ internal class OverlayController(
                 size.toPixelX(it.points[0].x), size.toPixelY(it.points[0].y),
                 size.toPixelX(it.points[1].x), size.toPixelY(it.points[1].y),
                 it.enabled,
+                active = it.id == activeTargetId,
             )
         }
     }
@@ -412,8 +754,8 @@ internal class OverlayController(
             touchable = true,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = context.dpInt(8)
-            y = (screen().heightPx * 0.18f).toInt()
+            x = lastControllerX ?: context.dpInt(8)
+            y = lastControllerY ?: (screen().heightPx * 0.18f).toInt()
         }
         if (safeAdd(root, params)) {
             controller = root
@@ -432,7 +774,7 @@ internal class OverlayController(
 
         val stop = { iconButton(R.drawable.ic_overlay_stop, R.string.overlay_stop, danger = true) { listener.onStop() } }
         val playPause = {
-            if (running && !paused) {
+            if (busy && !showPaused) {
                 iconButton(R.drawable.ic_overlay_pause, R.string.overlay_pause) { listener.onPlayPause() }
             } else {
                 iconButton(R.drawable.ic_overlay_play, R.string.overlay_play, primary = true) { listener.onPlayPause() }
@@ -448,19 +790,50 @@ internal class OverlayController(
         val close = { iconButton(R.drawable.ic_overlay_close, R.string.overlay_close) { listener.onClose() } }
 
         when (mode) {
+            Mode.Record -> {
+                val rec = recording
+                root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_record_save, primary = true) {
+                    rec?.let(listener::onSaveRecording)
+                })
+                if (!collapsed && rec != null && rec.steps.isNotEmpty()) {
+                    root.addView(iconButton(R.drawable.ic_overlay_remove, R.string.overlay_record_undo) {
+                        rec.undo()
+                        statusLine = context.getString(R.string.overlay_status_recording, rec.gestureCount)
+                        renderController()
+                    })
+                }
+                root.addView(collapse())
+                root.addView(close())
+            }
             Mode.Pick -> {
                 root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_done, primary = true) {
                     listener.onPickDone(targets.firstOrNull()?.points?.toList().orEmpty())
                 })
                 root.addView(close())
             }
-            Mode.Quick, Mode.Run -> if (collapsed) {
-                if (running) root.addView(stop())
+            Mode.Run -> if (collapsed) {
+                if (busy) root.addView(stop())
+                root.addView(collapse())
+            } else if (adjusting) {
+                root.addView(iconButton(R.drawable.ic_overlay_check, R.string.overlay_adjust_done, primary = true) {
+                    setAdjusting(false)
+                })
+            } else {
+                root.addView(playPause())
+                root.addView(stop())
+                if (!busy && targets.isNotEmpty()) {
+                    root.addView(iconButton(R.drawable.ic_overlay_move, R.string.overlay_adjust) { setAdjusting(true) })
+                }
+                root.addView(collapse())
+                root.addView(close())
+            }
+            Mode.Quick -> if (collapsed) {
+                if (busy) root.addView(stop())
                 root.addView(collapse())
             } else {
                 root.addView(playPause())
                 root.addView(stop())
-                if (mode == Mode.Quick && !running) {
+                if (mode == Mode.Quick && !busy) {
                     root.addView(textButton(intervalLabel, context.getString(R.string.overlay_speed, intervalLabel)) {
                         listener.onCycleInterval()
                     })
@@ -481,16 +854,16 @@ internal class OverlayController(
     }
 
     private fun statusView(): TextView = TextView(context).apply {
-        text = statusLine
+        text = chainLabel?.let { "$it\n$statusLine" } ?: statusLine
         setTextColor(context.getColor(R.color.overlay_on_surface))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         gravity = Gravity.CENTER
-        maxLines = 2
+        maxLines = 4
         val pad = context.dpInt(4)
         setPadding(pad, pad, pad, pad)
         minWidth = context.dpInt(48)
-        maxWidth = context.dpInt(72)
+        maxWidth = context.dpInt(84)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -595,4 +968,34 @@ internal class OverlayController(
         background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), bg, mask)
         setOnClickListener { onClick() }
     }
+}
+
+/** Touches on the Watch Me layer are ignored this long after a replay finishes. */
+private const val REPLAY_QUIET_MS = 150L
+
+/** True if the segment (x1,y1)-(x2,y2) touches the rectangle, with a few pixels of slack. */
+internal fun segmentHitsRect(
+    x1: Float,
+    y1: Float,
+    x2: Float,
+    y2: Float,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    slack: Float = 4f,
+): Boolean {
+    val l = left - slack
+    val t = top - slack
+    val r = right + slack
+    val b = bottom + slack
+    val length = kotlin.math.hypot(x2 - x1, y2 - y1)
+    val samples = (length / 4f).toInt().coerceAtLeast(1)
+    for (i in 0..samples) {
+        val f = i.toFloat() / samples
+        val x = x1 + (x2 - x1) * f
+        val y = y1 + (y2 - y1) * f
+        if (x in l..r && y in t..b) return true
+    }
+    return false
 }

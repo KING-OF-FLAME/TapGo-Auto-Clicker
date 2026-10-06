@@ -7,20 +7,30 @@ object Routes {
     const val PRO = "pro"
     const val SETTINGS = "settings"
     const val QUICK = "quick"
-    const val EDITOR = "editor?id={id}"
+    const val EDITOR = "editor?id={id}&recording={recording}"
     const val DISCLOSURE = "disclosure"
     const val HELP = "help"
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
+    const val HISTORY = "history"
+    const val SCHEDULES = "schedules"
 
-    fun editor(id: String? = null): String = if (id == null) "editor" else "editor?id=$id"
+    fun editor(id: String? = null, recording: Boolean = false): String = when {
+        recording -> "editor?recording=true"
+        id == null -> "editor"
+        else -> "editor?id=$id"
+    }
+
+    const val CHAINS = "chains"
+    const val CHAIN_EDITOR = "chain?id={id}"
+
+    fun chainEditor(id: String? = null): String = if (id == null) "chain" else "chain?id=$id"
 
     val topLevel = setOf(HOME, WORKFLOWS, PRO, SETTINGS)
 }
 
 object AppLinks {
-    /** Hosted from /site via GitHub Pages. Update if you host the site elsewhere. */
-    const val PRIVACY_POLICY_URL = "https://king-of-flame.github.io/TapGo-Auto-Clicker/privacy.html"
-    const val WEBSITE_URL = "https://king-of-flame.github.io/TapGo-Auto-Clicker/"
-    const val SUPPORT_EMAIL = "support@example.com" // TODO(owner): replace with your real support address before release.
+    /** Public gist (the repo is private, so GitHub Pages is not available). */
+    const val PRIVACY_POLICY_URL = "https://gist.github.com/KING-OF-FLAME/8a38385681d4d40c8d09f9a4b6ce6239"
+    const val SUPPORT_EMAIL = "mr.yashraj5233@gmail.com"
 }

@@ -8,9 +8,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.kingofflame.tapgo.core.billing.CachedEntitlements
 import io.github.kingofflame.tapgo.core.billing.Entitlements
+import io.github.kingofflame.tapgo.core.billing.Tier
+import io.github.kingofflame.tapgo.core.billing.extendAdPass
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.QuickSettings
 import io.github.kingofflame.tapgo.core.model.Repeat
@@ -34,7 +37,7 @@ data class AppSettings(
 ) {
     companion object {
         const val DEFAULT_MAX_RUN_MINUTES = 60
-        val MAX_RUN_OPTIONS = listOf(10, 30, 60, 120, 240, 480)
+        val MAX_RUN_OPTIONS = listOf(10, 30, 60, 120, 240, 480, 720, 1440)
     }
 }
 
@@ -55,6 +58,10 @@ class SettingsRepository(private val context: Context) {
         val entPro = booleanPreferencesKey("ent_pro")
         val entRemoveAds = booleanPreferencesKey("ent_remove_ads")
         val entVerifiedAt = longPreferencesKey("ent_verified_at")
+        val entLifetimeTier = stringPreferencesKey("ent_lifetime_tier")
+        val entSubscriptionTier = stringPreferencesKey("ent_subscription_tier")
+        val adPassUntil = longPreferencesKey("ad_pass_until")
+        val adPassTokens = stringSetPreferencesKey("ad_pass_tokens")
     }
 
     private val data = context.dataStore.data
@@ -80,7 +87,40 @@ class SettingsRepository(private val context: Context) {
 
     val cachedEntitlements: Flow<CachedEntitlements?> = data.map { p ->
         val at = p[Keys.entVerifiedAt] ?: return@map null
-        CachedEntitlements(Entitlements(pro = p[Keys.entPro] ?: false, removeAds = p[Keys.entRemoveAds] ?: false), at)
+        fun tier(key: Preferences.Key<String>) = p[key]?.let { runCatching { Tier.valueOf(it) }.getOrNull() }
+        // Before plans existed only the lifetime "Pro" flag was stored; it maps to lifetime Pro.
+        val lifetime = tier(Keys.entLifetimeTier) ?: if (p[Keys.entPro] == true) Tier.Pro else Tier.Free
+        CachedEntitlements(
+            Entitlements(
+                lifetimeTier = lifetime,
+                subscriptionTier = tier(Keys.entSubscriptionTier) ?: Tier.Free,
+                removeAds = p[Keys.entRemoveAds] ?: false,
+            ),
+            at,
+        )
+    }
+
+    /** End of the 7-day ad pass (epoch ms), 0 if none was bought. */
+    val adPassUntilMs: Flow<Long> = data.map { it[Keys.adPassUntil] ?: 0L }
+
+    /**
+     * Adds 7 days for each ad-pass purchase token not seen before. Returns the new end time.
+     * Tokens are remembered so a retried consume never extends the pass twice.
+     */
+    suspend fun creditAdPasses(tokens: List<String>, nowMs: Long): Long {
+        var until = 0L
+        context.dataStore.edit { p ->
+            val seen = p[Keys.adPassTokens].orEmpty()
+            until = p[Keys.adPassUntil] ?: 0L
+            val fresh = tokens.filterNot { it in seen }
+            fresh.forEach { until = extendAdPass(until, nowMs) }
+            if (fresh.isNotEmpty()) {
+                p[Keys.adPassUntil] = until
+                // Keep the set small; old tokens can never come back once consumed.
+                p[Keys.adPassTokens] = (seen + fresh).toList().takeLast(50).toSet()
+            }
+        }
+        return until
     }
 
 
@@ -109,6 +149,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun saveEntitlements(cache: CachedEntitlements) = context.dataStore.edit {
         it[Keys.entPro] = cache.entitlements.pro
+        it[Keys.entLifetimeTier] = cache.entitlements.lifetimeTier.name
+        it[Keys.entSubscriptionTier] = cache.entitlements.subscriptionTier.name
         it[Keys.entRemoveAds] = cache.entitlements.removeAds
         it[Keys.entVerifiedAt] = cache.verifiedAtMs
     }

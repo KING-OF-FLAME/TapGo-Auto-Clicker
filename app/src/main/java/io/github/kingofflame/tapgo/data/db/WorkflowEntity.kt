@@ -19,4 +19,6 @@ data class WorkflowEntity(
     @ColumnInfo(name = "created_at_ms") val createdAtMs: Long,
     @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long,
     @ColumnInfo(name = "last_run_at_ms", defaultValue = "0") val lastRunAtMs: Long = 0,
+    /** "Run until" rules as JSON (added in database version 2). */
+    @ColumnInfo(name = "stop_rules_json", defaultValue = "'[]'") val stopRulesJson: String = "[]",
 )

@@ -4,6 +4,7 @@ import io.github.kingofflame.tapgo.core.model.Action
 import io.github.kingofflame.tapgo.core.model.Limits
 import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Workflow
+import io.github.kingofflame.tapgo.core.stop.StopConditions
 
 /** A problem that prevents a workflow from being saved or run. [stepIndex] is null for workflow-level issues. */
 data class ValidationIssue(val stepIndex: Int?, val code: Code, val message: String) {
@@ -21,6 +22,8 @@ data class ValidationIssue(val stepIndex: Int?, val code: Code, val message: Str
         REPEAT_OUT_OF_RANGE,
         CYCLE_DELAY_OUT_OF_RANGE,
         DUPLICATE_STEP_ID,
+        MULTI_TAP_POINTS,
+        STOP_RULE_INVALID,
     }
 }
 
@@ -71,6 +74,10 @@ object WorkflowValidator {
                 null, ValidationIssue.Code.CYCLE_DELAY_OUT_OF_RANGE,
                 "Delay between repeats must be between 0 ms and 1 hour.",
             )
+        }
+
+        StopConditions.validate(workflow.stopRules).forEach {
+            issues += ValidationIssue(null, ValidationIssue.Code.STOP_RULE_INVALID, it)
         }
 
         workflow.steps.forEachIndexed { index, step ->
@@ -132,6 +139,16 @@ object WorkflowValidator {
                     Limits.MIN_SWIPE_DURATION_MS..Limits.MAX_SWIPE_DURATION_MS,
                     "Swipe duration",
                 )
+            }
+            is Action.MultiTap -> {
+                if (action.points.size !in Limits.MIN_MULTI_TAP_POINTS..Limits.MAX_MULTI_TAP_POINTS) {
+                    issues += ValidationIssue(
+                        index, ValidationIssue.Code.MULTI_TAP_POINTS,
+                        "A multi-finger tap uses ${Limits.MIN_MULTI_TAP_POINTS}–${Limits.MAX_MULTI_TAP_POINTS} fingers.",
+                    )
+                }
+                point(action.points.all { it.isInBounds })
+                duration(action.durationMs, Limits.MIN_TAP_DURATION_MS..Limits.MAX_TAP_DURATION_MS, "Tap duration")
             }
             is Action.LongPress -> {
                 point(action.point.isInBounds)

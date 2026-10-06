@@ -8,6 +8,9 @@ sealed interface RunOutcome {
     data object ScreenTurnedOff : RunOutcome
     data object ServiceDisconnected : RunOutcome
     data class Failed(val message: String) : RunOutcome
+
+    /** A "run until" rule was met; [reason] is human readable, e.g. "Reached 50 cycles". */
+    data class ConditionMet(val reason: String) : RunOutcome
 }
 
 sealed interface RunState {
@@ -30,6 +33,8 @@ sealed interface RunState {
         val outcome: RunOutcome,
         val cyclesCompleted: Int,
         val gesturesPerformed: Long,
+        /** Index of the step that was running when the run failed, if it failed on a step. */
+        val failedStepIndex: Int? = null,
     ) : RunState
 
     val isActive: Boolean get() = this is Active

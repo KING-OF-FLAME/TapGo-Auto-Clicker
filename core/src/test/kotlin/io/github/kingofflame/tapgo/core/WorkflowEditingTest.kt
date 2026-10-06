@@ -61,4 +61,42 @@ class WorkflowEditingTest {
         assertEquals("Farm (copy)", WorkflowEditing.copyName("Farm"))
         assertTrue(WorkflowEditing.copyName("y".repeat(60)).length <= Limits.MAX_NAME_LENGTH)
     }
+
+    @Test
+    fun `dragged overlay positions are written back to the steps`() {
+        val scroll = io.github.kingofflame.tapgo.core.model.Step(
+            action = Action.Scroll(io.github.kingofflame.tapgo.core.model.ScrollDirection.Down, 0.4f),
+        )
+        val swipeStep = swipe()
+        val wf = workflow(a, waitStep(100), swipeStep, scroll)
+        val p = io.github.kingofflame.tapgo.core.model.NormalizedPoint(0.8f, 0.2f)
+        val moved = WorkflowEditing.applyPositions(
+            wf,
+            mapOf(
+                a.id to listOf(p),
+                swipeStep.id to listOf(p, io.github.kingofflame.tapgo.core.model.NormalizedPoint(0.1f, 0.9f)),
+                scroll.id to listOf(
+                    io.github.kingofflame.tapgo.core.model.NormalizedPoint(0.2f, 0.6f),
+                    io.github.kingofflame.tapgo.core.model.NormalizedPoint(0.2f, 0.2f),
+                ),
+            ),
+        )
+        assertEquals(p, (moved.steps[0].action as Action.Tap).point)
+        assertEquals(0.9f, (moved.steps[2].action as Action.Swipe).end.y)
+        val anchor = (moved.steps[3].action as Action.Scroll).anchor
+        assertEquals(0.2f, anchor.x)
+        assertEquals(0.4f, anchor.y, 0.0001f)
+        assertEquals(wf.steps[1], moved.steps[1])
+        // positionsOf round-trips through applyPositions
+        assertEquals(moved, WorkflowEditing.applyPositions(moved, WorkflowEditing.positionsOf(moved)).let {
+            it.copy(steps = it.steps.mapIndexed { i, s -> if (s.action is Action.Scroll) moved.steps[i] else s })
+        })
+    }
+
+    @Test
+    fun `staggered points stay on screen and differ`() {
+        val pts = (0 until 12).map { WorkflowEditing.staggeredPoint(it) }
+        assertTrue(pts.all { it.isInBounds })
+        assertEquals(12, pts.toSet().size)
+    }
 }

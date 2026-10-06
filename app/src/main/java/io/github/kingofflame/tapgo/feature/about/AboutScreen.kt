@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -61,7 +60,6 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             SectionHeader("Contact")
             SettingRow("Email support", AppLinks.SUPPORT_EMAIL, Icons.Rounded.Email) { open("mailto:${AppLinks.SUPPORT_EMAIL}") }
-            SettingRow("Website & FAQ", AppLinks.WEBSITE_URL, Icons.AutoMirrored.Rounded.OpenInNew) { open(AppLinks.WEBSITE_URL) }
             SectionHeader("Use responsibly")
             Text(
                 "Automation must follow the terms of the apps and games you use. Don't use TapGo for spam, fake engagement, " +
