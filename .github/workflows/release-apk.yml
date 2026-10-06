@@ -66,7 +66,17 @@ jobs:
           fi
           ls -la dist
 
+      # Always available from the run page (Summary → Artifacts), even if creating a release is not permitted.
+      - name: Upload build files to this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: TapGo-${{ env.TAG }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Publish GitHub Release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
