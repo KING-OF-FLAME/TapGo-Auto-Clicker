@@ -128,9 +128,15 @@ class StoreScreenshotsTest {
         device.waitForIdle()
     }
 
-    private fun finishRun(name: String) = waitUntil(60_000, "$name finished") {
-        val s = bridge.runState.value
-        s is RunState.Finished && s.workflowName == name
+    private fun finishRun(name: String) {
+        try {
+            waitUntil(60_000, "$name finished") {
+                val s = bridge.runState.value
+                s is RunState.Finished && s.workflowName == name
+            }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}; last state ${bridge.runState.value}", e)
+        }
     }
 
     private fun start(request: SessionRequest) {

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
@@ -118,6 +119,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private fun onEngineState(state: RunState) {
         val inChain = currentRequest is SessionRequest.RunChain
+        if (state !is RunState.Active) Log.d(TAG, "engine $state (chain=$inChain)")
         overlay?.setRunState(state)
         if (state is RunState.Active && runStartedAtMs == 0L) runStartedAtMs = System.currentTimeMillis()
         // Inside a chain, each workflow finishing is not the end of the run: the chain reports that.
@@ -475,6 +477,7 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     private companion object {
         const val QUICK_NAME = "Quick Auto Click"
+        const val TAG = "TapGo"
         const val MARKER_UNLOCK_SETTLE_MS = 250L
         val INTERVAL_PRESETS = listOf(50L, 100L, 250L, 500L, 1_000L, 2_000L, 5_000L)
     }
