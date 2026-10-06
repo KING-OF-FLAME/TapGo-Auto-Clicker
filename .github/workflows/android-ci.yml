@@ -125,7 +125,9 @@ jobs:
           disk-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace || { adb shell dumpsys accessibility | head -60; adb logcat -d | grep -iE 'TapGo|AccessibilityManager|GestureUtils|MotionEventInjector|InputDispatcher|obscur' | tail -250; exit 1; }
+          script: |
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.kingofflame.tapgo.e2e.StoreScreenshot --stacktrace || { adb shell dumpsys accessibility | head -60; adb logcat -d | grep -iE 'TapGo|AccessibilityManager|GestureUtils|FATAL' | tail -250; exit 1; }
+            bash scripts/check-logcat.sh
 
       - name: Upload instrumented test reports
         if: always()

@@ -172,8 +172,12 @@ class GestureEndToEndTest {
         return point
     }
 
-    private fun finished(): RunState.Finished {
-        waitUntil(30_000, "run finishes") { bridge.runState.value is RunState.Finished }
+    /** Waits for [name]'s run to finish; ignores a stale result left by an earlier test. */
+    private fun finished(name: String): RunState.Finished {
+        waitUntil(30_000, "$name finishes") {
+            val state = bridge.runState.value
+            state is RunState.Finished && state.workflowName == name
+        }
         return bridge.runState.value as RunState.Finished
     }
 
@@ -186,7 +190,7 @@ class GestureEndToEndTest {
         val pad = activity().multiPad
         val points = listOf(pointIn(pad, 0.2f, 0.3f), pointIn(pad, 0.8f, 0.3f), pointIn(pad, 0.5f, 0.8f))
         run(Workflow(name = "E2E multi", steps = listOf(Step(action = Action.MultiTap(points, 150)))))
-        assertEquals(RunOutcome.Completed, finished().outcome)
+        assertEquals(RunOutcome.Completed, finished("E2E multi").outcome)
         waitUntil(5_000, "three fingers seen together") { GestureTestActivity.maxPointers.get() >= 3 }
     }
 
@@ -194,7 +198,7 @@ class GestureEndToEndTest {
     fun longPressTriggersALongClick() {
         val target = centerOf(activity().holdButton)
         run(Workflow(name = "E2E hold", steps = listOf(Step(action = Action.LongPress(target, 900)))))
-        assertEquals(RunOutcome.Completed, finished().outcome)
+        assertEquals(RunOutcome.Completed, finished("E2E hold").outcome)
         waitUntil(5_000, "long click") { GestureTestActivity.longClicks.get() == 1 }
     }
 
@@ -208,7 +212,7 @@ class GestureEndToEndTest {
             stopRules = listOf(io.github.kingofflame.tapgo.core.stop.StopCondition.Cycles(3)),
         )
         run(wf)
-        val result = finished()
+        val result = finished("E2E rule")
         assertTrue("stopped by rule: ${result.outcome}", result.outcome is RunOutcome.ConditionMet)
         assertEquals(3, result.cyclesCompleted)
         assertEquals(3, GestureTestActivity.clicks.get())
@@ -231,7 +235,7 @@ class GestureEndToEndTest {
         instrumentation.runOnMainSync { service.onPlayPause() }
         waitUntil(10_000, "taps after resume") { GestureTestActivity.clicks.get() >= paused + 2 }
         instrumentation.runOnMainSync { bridge.stopEverything() }
-        assertEquals(RunOutcome.StoppedByUser, finished().outcome)
+        assertEquals(RunOutcome.StoppedByUser, finished("E2E pause").outcome)
     }
 
     @Test
@@ -305,7 +309,7 @@ class GestureEndToEndTest {
 
         // Replaying the reviewed recording performs the same tap again.
         run(reviewed.copy(repeat = Repeat.Times(2)))
-        assertEquals(RunOutcome.Completed, finished().outcome)
+        assertEquals(RunOutcome.Completed, finished(reviewed.name).outcome)
         waitUntil(10_000, "replayed twice") { GestureTestActivity.clicks.get() == 3 }
     }
 

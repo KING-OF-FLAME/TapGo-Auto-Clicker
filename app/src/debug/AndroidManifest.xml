@@ -6,5 +6,11 @@
             android:name=".e2e.GestureTestActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- Debug-only sample app used behind the floating controls in store screenshots. -->
+        <activity
+            android:name=".e2e.DemoAppActivity"
+            android:exported="false"
+            android:label="Sample app"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>

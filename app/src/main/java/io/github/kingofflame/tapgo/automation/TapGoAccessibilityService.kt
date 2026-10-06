@@ -433,9 +433,9 @@ class TapGoAccessibilityService : AccessibilityService(), OverlayHost, OverlayCo
 
     /** Instrumented tests press ✓ on the Watch Me controls without automating overlay windows. */
     @VisibleForTesting
-    internal fun finishRecordingForTest(): Boolean {
+    internal fun finishRecordingForTest(openApp: Boolean = false): Boolean {
         val recording = overlay?.currentRecording() ?: return false
-        deliverRecording(recording, openApp = false)
+        deliverRecording(recording, openApp)
         return true
     }
 

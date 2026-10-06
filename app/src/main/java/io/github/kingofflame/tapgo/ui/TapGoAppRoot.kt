@@ -50,7 +50,7 @@ private data class TopLevel(val route: String, val label: String, val icon: Imag
 private val tabs = listOf(
     TopLevel(Routes.HOME, "Home", Icons.Rounded.Home),
     TopLevel(Routes.WORKFLOWS, "Workflows", Icons.Rounded.ViewTimeline),
-    TopLevel(Routes.PRO, "Pro", Icons.Rounded.WorkspacePremium),
+    TopLevel(Routes.PRO, "Plans", Icons.Rounded.WorkspacePremium),
     TopLevel(Routes.SETTINGS, "Settings", Icons.Rounded.Settings),
 )
 
