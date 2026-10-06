@@ -15,14 +15,14 @@ Brand tokens: Flame `#FF5A36`, Ember `#FF8A3D`, Spark `#FFC857`, Lagoon `#2EC4B6
 Regenerate PNG exports: `node branding/render.mjs` (uses the pre-installed Playwright/Chromium) or open the SVGs in any vector editor.
 
 ## Ready-made store screenshots (V1)
-Phone screenshots are real captures from the app, taken on a 1080×1920 emulator by
-`.github/workflows/store-screenshots.yml` (test: `app/src/androidTest/.../e2e/StoreScreenshotsTest.kt`).
-All nine raw captures are in `store/screenshots/phone/`; the eight used for the listing are copied to
-`fastlane/metadata/android/en-US/images/phoneScreenshots/1–8.png` (Home, multi-point run, Watch Me,
-recording review, chain, scheduled start, run history, plan comparison). The overlay shots run real
-gestures on a debug-only screen clearly titled "Sample app"; history comes from runs made during the
-capture. Re-run the workflow after any UI change. The older designed images remain in
-`branding/export/screenshots/` but are no longer used for the listing.
+Phone screenshots are built from real captures of the app. `.github/workflows/store-screenshots.yml`
+(test: `app/src/androidTest/.../e2e/StoreScreenshotsTest.kt`) captures nine 1080×1920 screens on an
+emulator into `store/screenshots/phone/`. `node branding/store/render.mjs` then places eight of them in
+a phone frame with a headline (`branding/store/frame1–8.html`) and writes the listing images to
+`store/screenshots/listing/` and `fastlane/metadata/android/en-US/images/phoneScreenshots/1–8.png`
+(Home, multi-point run, Watch Me, recording review, chain, scheduled start, run history, plans).
+Everything inside the phone is the real app; the overlay shots run real gestures on a debug-only
+screen titled "Sample app". After a UI change: re-run the workflow, pull, then re-render.
 
 | # | Headline | Shows |
 |---|---|---|

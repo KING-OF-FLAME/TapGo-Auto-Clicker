@@ -1,0 +1,29 @@
+/* Play Store listing frames (1080 x 1920). Each frame shows a REAL capture of the app
+   (store/screenshots/phone/*.png, taken on the emulator) inside a phone, with a headline. */
+@font-face { font-family: Poppins; font-weight: 700; src: url(../screens/fonts/poppins-700.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-weight: 900; src: url(../screens/fonts/poppins-900.woff2) format("woff2"); }
+@font-face { font-family: Roboto; font-weight: 100 900; src: url(../screens/fonts/roboto.woff2) format("woff2"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+body { font-family: Roboto, sans-serif; color: #fff; position: relative; }
+
+.glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; }
+.rings { position: absolute; border-radius: 50%; border: 3px solid rgba(255,255,255,.10); }
+
+.head { position: absolute; top: 84px; left: 72px; right: 72px; z-index: 5; }
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 12px 26px 12px 14px; border-radius: 999px;
+        background: rgba(255,255,255,.14); border: 1.5px solid rgba(255,255,255,.22); font: 700 30px Poppins; }
+.chip img { width: 46px; height: 46px; border-radius: 12px; }
+.chip .tag { margin-left: 6px; padding: 4px 14px; border-radius: 999px; background: rgba(255,255,255,.92); color: #1F1A18; font: 700 22px Poppins; }
+h1 { font: 900 92px/1.04 Poppins; letter-spacing: -2.5px; margin-top: 34px; }
+h1 .hl { background: linear-gradient(90deg, #FFE08A, #FFB15C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { font: 500 38px/1.35 Roboto; opacity: .9; margin-top: 22px; }
+
+/* The capture is 1080x1920 (9:16); the screen keeps that ratio so nothing is cropped or stretched. */
+.phone { position: absolute; left: 50%; top: 600px; width: 700px; margin-left: -350px; padding: 20px;
+         border-radius: 58px; background: #0B0A0F; z-index: 3;
+         box-shadow: 0 60px 140px rgba(0,0,0,.5), 0 0 0 3px rgba(255,255,255,.08) inset; }
+.phone.tl { transform: rotate(-3deg); }
+.phone.tr { transform: rotate(3deg); }
+.phone img { display: block; width: 660px; height: 1173px; border-radius: 40px; }
