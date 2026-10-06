@@ -1,7 +1,8 @@
 name: Store screenshots
 
-# Captures Play Store screenshots from the real app on a 1080×1920 emulator and commits them to
-# store/screenshots/phone (raw) and fastlane/metadata/android/en-US/images/phoneScreenshots (1–8).
+# Captures screenshots from the real app on a 1080×1920 emulator and commits them to
+# store/screenshots/phone. The designed listing images are then rendered from these captures with
+# `node branding/store/render.mjs` (writes store/screenshots/listing and fastlane phoneScreenshots).
 on:
   workflow_dispatch:
   push:
@@ -66,7 +67,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/capture-store-screenshots.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
-      - name: Check sizes and copy the eight listing shots for fastlane
+      - name: Check sizes
         run: |
           python3 - <<'PY'
           import struct, glob, sys
@@ -77,19 +78,12 @@ jobs:
               if (w, h) != (1080, 1920): bad.append(f)
           sys.exit(1 if bad else 0)
           PY
-          dest=fastlane/metadata/android/en-US/images/phoneScreenshots
-          rm -f $dest/*.png
-          i=1
-          for name in 1-home 2-multi-point-automation 3-watch-me 4-watch-me-review 5-workflow-chain 6-scheduled-start 8-run-history 9-plans; do
-            cp "store/screenshots/phone/$name.png" "$dest/$i.png"
-            i=$((i+1))
-          done
 
       - name: Commit screenshots
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add store/screenshots fastlane/metadata/android/en-US/images/phoneScreenshots
+          git add store/screenshots/phone
           git diff --cached --quiet && { echo "No changes"; exit 0; }
           git commit -m "Update Play Store screenshots from the emulator"
           git pull --rebase origin "${GITHUB_REF_NAME}"
