@@ -10,11 +10,28 @@ Library: `com.android.billingclient:billing-ktx:9.1.0` (Play accepts PBL 9 for n
 
 TapGo sells three plans. Each plan includes everything in the plans below it.
 
-| Plan | Unlocks |
-|---|---|
-| **Plus** | No ads, unlimited saved workflows, double tap, run history |
-| **Pro** | Plus + section loops, multi-finger tap, scheduled start, import/export |
-| **Max** | Pro + Watch Me recorder, runs up to 24 hours |
+The single source of truth is `core/.../gate/FeatureGate.kt` (`Capability` enum); the paywall
+comparison is generated from it.
+
+| Capability | Free | Plus | Pro | Max |
+|---|:-:|:-:|:-:|:-:|
+| Tap, multi-point tap, swipe, scroll, hold, wait, repeat, Quick Auto Click | ✓ | ✓ | ✓ | ✓ |
+| Stop on repeat count, max run time (8 h), screen off, Stop button | ✓ | ✓ | ✓ | ✓ |
+| Saved workflows | 3 | ∞ | ∞ | ∞ |
+| No ads (`RemoveAds`) | – | ✓ | ✓ | ✓ |
+| Double tap | – | ✓ | ✓ | ✓ |
+| Run history (`ExecutionHistory`) | – | ✓ | ✓ | ✓ |
+| Auto stop: after N cycles / a duration / at a time (`AdvancedStop`) | – | ✓ | ✓ | ✓ |
+| Section loops | – | – | ✓ | ✓ |
+| Multi-finger tap (`MultiFinger`) | – | – | ✓ | ✓ |
+| Scheduled start | – | – | ✓ | ✓ |
+| Smart stop conditions: battery level, several rules combined (`SmartConditions`) | – | – | ✓ | ✓ |
+| Workflow chains (`WorkflowChaining`) | – | – | ✓ | ✓ |
+| Import / export | – | – | ✓ | ✓ |
+| Watch Me recorder | – | – | – | ✓ |
+| Runs up to 24 h (`LongRuns`) | – | – | – | ✓ |
+
+"Remove Ads forever" and the 7-day ad pass remove ads only.
 
 Product IDs are permanent — type them exactly. The app reads prices from Play, so you can change prices any time without an app update.
 
@@ -43,6 +60,16 @@ Play Console → **Monetize with Play → Products → Subscriptions → Create 
 Steps per subscription: Create subscription → fill name + benefits → **Add base plan** → Base plan ID `monthly`, type *Auto-renewing*, billing period *Monthly*, grace period default → set price → **Activate**; repeat with `yearly` / *Yearly*. Offers (free trial, intro price) are optional; the app shows the base-plan price.
 
 Prices above follow the "cheap lifetime" choice: lifetime costs about the same as one year, so most people can afford it. If you later want more people on subscriptions, raise lifetime to ~1.5–2× the yearly price.
+
+### 2c. Upgrades, downgrades and expiry
+- Buying a different subscription while one is active replaces it (Play `SubscriptionUpdateParams`):
+  higher plan → `CHARGE_PRORATED_PRICE` (now), lower plan → `DEFERRED` (at renewal), monthly ↔ yearly
+  of the same plan → `WITH_TIME_PRORATION`.
+- Lifetime and subscription plans are tracked separately; the effective plan is the higher one. If a
+  lifetime unlock already covers the active subscription, the paywall tells the user to cancel it.
+- Expired, cancelled-and-lapsed, refunded or revoked purchases disappear from Play's purchase query and
+  access is removed on the next successful query. Offline, subscriptions are honoured for 3 days from
+  the last confirmation; lifetime unlocks stay.
 
 ## 3. License testers
 Play Console (account level) → **Settings → License testing** → add tester Gmail accounts → License response `RESPOND_NORMALLY`. Testers must be on a testing track and install from the Play Store link (not sideloaded) for purchases to work. Test purchases are free and auto-refund.

@@ -2,6 +2,24 @@
 
 All notable changes to TapGo. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow SemVer.
 
+## [1.1.0] - 2026-10-06
+### Added
+- Plans: Plus, Pro and Max, each monthly, yearly or lifetime, plus Remove Ads for 7 days or forever.
+  Prices come from Google Play. Subscription upgrades, downgrades and period changes replace the
+  current subscription.
+- Workflow chains: run saved workflows in sequence with delays, per-workflow repeats, chain repeats,
+  "stop chain" or "skip & continue" on failure.
+- "Run until" rules for workflows and chains: cycles, duration, clock time and battery level.
+- Watch Me recorder: record taps, holds and swipes once, review and edit the steps, save and replay.
+- Multi-finger tap step (2–5 fingers at once, within the phone's limit).
+- Scheduled start (once, daily or chosen days), with exact alarms when allowed and an optional
+  notification when a run is skipped.
+- Run history with filters and per-run details (duration, cycles, stop reason, failed step).
+- Live step highlight and "Step x/N" on the floating controls.
+### Fixed
+- Taps and scrolls now land in apps that ignore touches under other windows: TapGo hides its own
+  windows on a gesture's path while the gesture runs.
+
 ## [1.0.1] - 2026-10-02
 ### Changed
 - Privacy policy link now opens the public policy page; real support email in About.

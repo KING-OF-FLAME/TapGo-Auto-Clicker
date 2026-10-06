@@ -92,6 +92,7 @@ import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.core.model.WorkflowEditing
 import io.github.kingofflame.tapgo.core.stop.StopCondition
 import io.github.kingofflame.tapgo.ui.ActionText
+import io.github.kingofflame.tapgo.ui.components.PlanBadge
 import io.github.kingofflame.tapgo.ui.components.RunUntilCard
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
 import io.github.kingofflame.tapgo.ui.components.TapGoCard
@@ -357,13 +358,13 @@ private fun EditorContent(
                 options.forEach { action ->
                     val requiredPlan = FeatureGate.capabilityFor(action)
                         ?.takeUnless { FeatureGate.has(state.entitlements, it) }
-                        ?.tier?.name
+                        ?.tier
                     AssistChip(
                         onClick = { onAdd(action) },
                         label = { Text(ActionText.title(action)) },
                         leadingIcon = { Icon(ActionText.icon(action), null, Modifier.size(AssistChipDefaults.IconSize)) },
                         trailingIcon = if (requiredPlan != null) {
-                            { Icon(Icons.Rounded.WorkspacePremium, requiredPlan, Modifier.size(AssistChipDefaults.IconSize)) }
+                            { PlanBadge(requiredPlan) }
                         } else {
                             null
                         },
@@ -414,7 +415,7 @@ private fun StepCard(
                     Text("${index + 1}. ${ActionText.title(step.action)}", style = MaterialTheme.typography.titleSmall)
                     if (locked) {
                         Spacer(Modifier.width(Spacing.xs))
-                        Icon(Icons.Rounded.WorkspacePremium, "Pro step", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        FeatureGate.capabilityFor(step.action)?.let { PlanBadge(it.tier) }
                     }
                 }
                 Text(
