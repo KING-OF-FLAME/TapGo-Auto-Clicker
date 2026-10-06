@@ -305,7 +305,10 @@ class GestureEndToEndTest {
         }
         val reviewed = recording!!
         assertEquals(1, reviewed.enabledGestureCount)
-        assertTrue(reviewed.steps.first().action is Action.Tap)
+        // Recorded where the finger actually touched (not a replay echo): within 2 % of the button centre.
+        val recorded = (reviewed.steps.first().action as Action.Tap).point
+        val expected = centerOf(act.button)
+        assertTrue("recorded at $recorded, expected $expected", kotlin.math.abs(recorded.x - expected.x) < 0.02f && kotlin.math.abs(recorded.y - expected.y) < 0.02f)
 
         // Replaying the reviewed recording performs the same tap again.
         run(reviewed.copy(repeat = Repeat.Times(2)))

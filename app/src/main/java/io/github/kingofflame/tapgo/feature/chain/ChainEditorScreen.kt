@@ -75,7 +75,6 @@ import io.github.kingofflame.tapgo.core.model.Repeat
 import io.github.kingofflame.tapgo.core.model.Workflow
 import io.github.kingofflame.tapgo.feature.editor.LabeledSlider
 import io.github.kingofflame.tapgo.feature.editor.Stepper
-import io.github.kingofflame.tapgo.ui.ActionText
 import io.github.kingofflame.tapgo.ui.WorkflowText
 import io.github.kingofflame.tapgo.ui.components.RunUntilCard
 import io.github.kingofflame.tapgo.ui.components.SectionHeader
@@ -397,14 +396,12 @@ private fun ItemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.height(Spacing.sm))
             LabeledSlider(
                 label = if (isLast) "Wait before the next round" else "Wait before the next workflow",
                 valueMs = item.delayAfterMs,
                 rangeMs = 0L..600_000L,
             ) { onChange(item.copy(delayAfterMs = it)) }
-        }
-        if (workflow != null && item.delayAfterMs > 0) {
-            Text("↓ ${ActionText.ms(item.delayAfterMs)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
         }
     }
 }

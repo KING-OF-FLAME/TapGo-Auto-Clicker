@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -189,12 +190,22 @@ private fun RecordCard(record: RunRecord, onClick: () -> Unit) {
     TapGoCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    (if (record.chain) "⛓ " else "") + record.workflowName.ifBlank { "Workflow" },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (record.chain) {
+                        Icon(
+                            Icons.Rounded.Link,
+                            contentDescription = "Chain",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = Spacing.xs),
+                        )
+                    }
+                    Text(
+                        record.workflowName.ifBlank { "Workflow" },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(record.startedAtMs)) +
                         if (record.scheduled) " · scheduled" else "",

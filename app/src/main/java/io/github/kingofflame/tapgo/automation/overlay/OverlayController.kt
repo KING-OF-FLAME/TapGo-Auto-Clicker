@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -121,6 +122,14 @@ internal class OverlayController(
     private var captureParams: WindowManager.LayoutParams? = null
     private var recording: Recording? = null
 
+    /**
+     * Watch Me replays each captured touch through the accessibility API. Until the recording layer
+     * is really hidden, that replay could land on the layer itself and be recorded again, so the
+     * layer ignores touches while a replay is in flight and briefly afterwards.
+     */
+    private var replaying = false
+    private var replayQuietUntil = 0L
+
     /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
     private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
 
@@ -215,9 +224,17 @@ internal class OverlayController(
         var downY = 0f
         var downAt = 0L
         var moved = 0f
+        var ignoring = false
         view.setOnTouchListener { _, e ->
             val size = screen()
             val diagonal = kotlin.math.hypot(size.widthPx.toFloat(), size.heightPx.toFloat()).coerceAtLeast(1f)
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                ignoring = replaying || SystemClock.uptimeMillis() < replayQuietUntil
+            }
+            if (ignoring) {
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) ignoring = false
+                return@setOnTouchListener true
+            }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX
@@ -326,7 +343,12 @@ internal class OverlayController(
             segmentHitsRect(x1, y1, x2, y2, left, top, right, bottom)
         }
         linesView?.let { view -> linesParams?.let { hide(view, it) } }
-        captureView?.let { view -> captureParams?.let { hide(view, it) } }
+        captureView?.let { view ->
+            captureParams?.let {
+                hide(view, it)
+                replaying = true
+            }
+        }
         handles.forEach { h ->
             val left = h.params.x.toFloat()
             val top = h.params.y.toFloat()
@@ -353,7 +375,17 @@ internal class OverlayController(
             safeUpdate(view, params)
         }
         hiddenForGesture.clear()
+        if (replaying) {
+            replaying = false
+            replayQuietUntil = SystemClock.uptimeMillis() + REPLAY_QUIET_MS
+        }
     }
+
+    /**
+     * How long to let the window changes from [hideFor] reach the input system before dispatching.
+     * Hiding the full-screen recording layer needs a little longer on slow devices.
+     */
+    fun settleMsAfterHide(): Long = if (replaying) 150L else 48L
 
     private fun hide(view: View, params: WindowManager.LayoutParams) {
         if (!view.isAttachedToWindow) return
@@ -908,6 +940,9 @@ internal class OverlayController(
         setOnClickListener { onClick() }
     }
 }
+
+/** Touches on the Watch Me layer are ignored this long after a replay finishes. */
+private const val REPLAY_QUIET_MS = 150L
 
 /** True if the segment (x1,y1)-(x2,y2) touches the rectangle, with a few pixels of slack. */
 internal fun segmentHitsRect(

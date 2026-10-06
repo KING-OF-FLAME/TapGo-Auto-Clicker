@@ -24,7 +24,7 @@ internal class OverlayAwareDispatcher(
         try {
             // Window changes reach the input system on the next frame or two.
             val hidden = controller?.hideFor(gesture) == true
-            if (hidden) delay(WINDOW_SETTLE_MS)
+            if (hidden) delay(controller?.settleMsAfterHide() ?: WINDOW_SETTLE_MS)
             val result = inner.dispatch(gesture)
             Log.d(TAG, "$gesture hidden=$hidden -> $result")
             return result

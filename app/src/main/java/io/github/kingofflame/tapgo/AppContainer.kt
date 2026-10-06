@@ -67,7 +67,11 @@ class AppContainer(private val app: Application) {
                                 gestures = event.gestures,
                                 cycles = event.cycles,
                                 result = RunResult.of(event.outcome),
-                                detail = if (event.outcome == RunOutcome.Completed) null else WorkflowText.outcome(event.outcome),
+                                // The status badge already says Finished / Stopped; keep only reasons that add something.
+                                detail = when (event.outcome) {
+                                    RunOutcome.Completed, RunOutcome.StoppedByUser -> null
+                                    else -> WorkflowText.outcome(event.outcome)
+                                },
                                 scheduled = event.scheduled,
                                 chain = event.chain,
                                 failedStep = event.failedStep,
