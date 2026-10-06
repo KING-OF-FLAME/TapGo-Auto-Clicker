@@ -130,6 +130,11 @@ internal class OverlayController(
     private var replaying = false
     private var replayQuietUntil = 0L
 
+    /** Where the replay in flight touches the screen; only touches there can be its echo. */
+    private var replayPoints: List<Pair<Float, Float>> = emptyList()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val restoreCaptureLayer = Runnable { restoreCapture() }
+
     /** Windows made invisible and pass-through while a gesture is in flight, with their original flags. */
     private val hiddenForGesture = mutableListOf<Triple<View, WindowManager.LayoutParams, Int>>()
 
@@ -229,7 +234,9 @@ internal class OverlayController(
             val size = screen()
             val diagonal = kotlin.math.hypot(size.widthPx.toFloat(), size.heightPx.toFloat()).coerceAtLeast(1f)
             if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                ignoring = replaying || SystemClock.uptimeMillis() < replayQuietUntil
+                val echoWindow = replaying || SystemClock.uptimeMillis() < replayQuietUntil
+                val slop = context.dp(32f)
+                ignoring = echoWindow && replayPoints.any { (x, y) -> kotlin.math.hypot(e.rawX - x, e.rawY - y) < slop }
             }
             if (ignoring) {
                 if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) ignoring = false
@@ -347,6 +354,12 @@ internal class OverlayController(
             captureParams?.let {
                 hide(view, it)
                 replaying = true
+                replayPoints = segments.map { (x1, y1) -> x1 to y1 }
+                // Bring the recording layer back as soon as the replayed gesture has physically
+                // ended, without waiting for Android's (sometimes slow) completion callback, so the
+                // user's next touch is recorded.
+                handler.removeCallbacks(restoreCaptureLayer)
+                handler.postDelayed(restoreCaptureLayer, settleMsAfterHide() + gesture.totalDurationMs + 80L)
             }
         }
         handles.forEach { h ->
@@ -375,6 +388,22 @@ internal class OverlayController(
             safeUpdate(view, params)
         }
         hiddenForGesture.clear()
+        endReplay()
+    }
+
+    /** Restores only the Watch Me layer (the replay itself keeps running to completion). */
+    private fun restoreCapture() {
+        val view = captureView ?: return
+        val entry = hiddenForGesture.firstOrNull { it.first === view } ?: return
+        entry.second.alpha = 1f
+        entry.second.flags = entry.third
+        safeUpdate(view, entry.second)
+        hiddenForGesture.remove(entry)
+        endReplay()
+    }
+
+    private fun endReplay() {
+        handler.removeCallbacks(restoreCaptureLayer)
         if (replaying) {
             replaying = false
             replayQuietUntil = SystemClock.uptimeMillis() + REPLAY_QUIET_MS

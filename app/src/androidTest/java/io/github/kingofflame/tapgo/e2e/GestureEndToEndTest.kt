@@ -276,24 +276,31 @@ class GestureEndToEndTest {
         val act = activity()
         instrumentation.runOnMainSync { assertTrue(bridge.open(SessionRequest.Record)) }
         SystemClock.sleep(1_000)
-        // A real touch on the screen, as the user would make it: it lands on Watch Me's layer…
-        var x = 0f
-        var y = 0f
-        instrumentation.runOnMainSync {
-            val loc = IntArray(2)
-            act.button.getLocationOnScreen(loc)
-            x = loc[0] + act.button.width / 2f
-            y = loc[1] + act.button.height / 2f
-        }
         val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-        val down = SystemClock.uptimeMillis()
-        fun event(action: Int, t: Long) = android.view.MotionEvent.obtain(down, t, action, x, y, 0).apply {
-            source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        // Real touches on the screen, as the user would make them: they land on Watch Me's layer…
+        fun touch(view: android.view.View) {
+            var x = 0f
+            var y = 0f
+            instrumentation.runOnMainSync {
+                val loc = IntArray(2)
+                view.getLocationOnScreen(loc)
+                x = loc[0] + view.width / 2f
+                y = loc[1] + view.height / 2f
+            }
+            val down = SystemClock.uptimeMillis()
+            fun event(action: Int, t: Long) = android.view.MotionEvent.obtain(down, t, action, x, y, 0).apply {
+                source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            }
+            assertTrue(automation.injectInputEvent(event(android.view.MotionEvent.ACTION_DOWN, down), true))
+            assertTrue(automation.injectInputEvent(event(android.view.MotionEvent.ACTION_UP, down + 80), true))
         }
-        assertTrue(automation.injectInputEvent(event(android.view.MotionEvent.ACTION_DOWN, down), true))
-        assertTrue(automation.injectInputEvent(event(android.view.MotionEvent.ACTION_UP, down + 80), true))
-        // …and is replayed so the app underneath still reacts.
+        touch(act.button)
+        // A quick second touch elsewhere, while the first replay may still be finishing.
+        SystemClock.sleep(400)
+        touch(act.multiPad)
+        // …and the first is replayed so the app underneath still reacts.
         waitUntil(10_000, "recorded tap replayed onto the app") { GestureTestActivity.clicks.get() == 1 }
+        SystemClock.sleep(500)
 
         var done = false
         instrumentation.runOnMainSync { done = service.finishRecordingForTest() }
@@ -304,17 +311,19 @@ class GestureEndToEndTest {
             recording != null
         }
         val reviewed = recording!!
-        assertEquals(1, reviewed.enabledGestureCount)
-        // Recorded where the finger actually touched (not a replay echo): within 2 % of the button centre.
-        val recorded = (reviewed.steps.first().action as Action.Tap).point
-        val expected = centerOf(act.button)
-        assertTrue("recorded at $recorded, expected $expected", kotlin.math.abs(recorded.x - expected.x) < 0.02f && kotlin.math.abs(recorded.y - expected.y) < 0.02f)
+        // Both touches, nothing else (no replay echoes), each where the finger actually touched.
+        assertEquals("steps: ${reviewed.steps.map { it.action }}", 2, reviewed.enabledGestureCount)
+        val taps = reviewed.steps.mapNotNull { it.action as? Action.Tap }.map { it.point }
+        fun near(a: NormalizedPoint, b: NormalizedPoint) = kotlin.math.abs(a.x - b.x) < 0.02f && kotlin.math.abs(a.y - b.y) < 0.02f
+        assertTrue("first tap at ${taps[0]}", near(taps[0], centerOf(act.button)))
+        assertTrue("second tap at ${taps[1]}", near(taps[1], centerOf(act.multiPad)))
 
-        // Replaying the reviewed recording performs the same tap again.
+        // Replaying the reviewed recording performs the button tap again, twice.
         run(reviewed.copy(repeat = Repeat.Times(2)))
         assertEquals(RunOutcome.Completed, finished(reviewed.name).outcome)
         waitUntil(10_000, "replayed twice") { GestureTestActivity.clicks.get() == 3 }
     }
+
 
     @Test
     fun scheduledStartRunsTheWorkflowAndMarksItInHistory() {
