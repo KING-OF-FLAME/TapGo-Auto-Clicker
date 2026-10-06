@@ -15,7 +15,14 @@ Brand tokens: Flame `#FF5A36`, Ember `#FF8A3D`, Spark `#FFC857`, Lagoon `#2EC4B6
 Regenerate PNG exports: `node branding/render.mjs` (uses the pre-installed Playwright/Chromium) or open the SVGs in any vector editor.
 
 ## Ready-made store screenshots (V1)
-Five designed 1080×1920 screenshots are in `branding/export/screenshots/screenshot-1…5.png` (also copied to `fastlane/metadata/android/en-US/images/phoneScreenshots/`). Sources: `branding/screens/shot*.html`, rendered with `node branding/screens/render.mjs`. The phone contents faithfully recreate TapGo's real screens (Quick Auto Click overlay, workflow editor, Home, running/stop state, Privacy). Before submitting, compare them with the installed build; if any screen changes, edit the HTML or swap in a real capture so the listing never shows features the app doesn't have.
+Phone screenshots are real captures from the app, taken on a 1080×1920 emulator by
+`.github/workflows/store-screenshots.yml` (test: `app/src/androidTest/.../e2e/StoreScreenshotsTest.kt`).
+All nine raw captures are in `store/screenshots/phone/`; the eight used for the listing are copied to
+`fastlane/metadata/android/en-US/images/phoneScreenshots/1–8.png` (Home, multi-point run, Watch Me,
+recording review, chain, scheduled start, run history, plan comparison). The overlay shots run real
+gestures on a debug-only screen clearly titled "Sample app"; history comes from runs made during the
+capture. Re-run the workflow after any UI change. The older designed images remain in
+`branding/export/screenshots/` but are no longer used for the listing.
 
 | # | Headline | Shows |
 |---|---|---|

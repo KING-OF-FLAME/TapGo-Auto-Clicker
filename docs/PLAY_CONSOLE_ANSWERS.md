@@ -69,7 +69,7 @@ Do not tick anything else. Security practices: encrypted in transit Yes, indepen
 - Full description: copy it from `docs/PLAY_STORE_LISTING.md` (the block under "Full description")
 - App icon: `branding/export/play-icon-512.png`
 - Feature graphic: `branding/export/feature-graphic-1024x500.png`
-- Phone screenshots (at least 4): `branding/export/screenshots/` (screenshot-1.png to screenshot-5.png, 1080x1920)
+- Phone screenshots (up to 8): `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `8.png` (real 1080x1920 captures; raw set in `store/screenshots/phone/`)
 - Category: **Tools**
 - Contact email: `mr.yashraj5233@gmail.com`
 - Website: leave empty
