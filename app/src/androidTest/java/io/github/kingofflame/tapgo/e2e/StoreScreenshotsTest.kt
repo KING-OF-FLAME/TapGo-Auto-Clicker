@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
@@ -51,8 +52,13 @@ import java.io.File
 class StoreScreenshotsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private val device = UiDevice.getInstance(instrumentation)
+    // UiAutomator's default UiAutomation suppresses other accessibility services, which would switch
+    // TapGo off mid-run; both must use the non-suppressing flag before first use.
     private val automation: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private val device: UiDevice = run {
+        Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        UiDevice.getInstance(instrumentation)
+    }
     private val container get() = (context.applicationContext as TapGoApplication).container
     private val bridge get() = container.automationBridge
     private val service get() = bridge.hostForTest as TapGoAccessibilityService
